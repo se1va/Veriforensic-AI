@@ -1,0 +1,11 @@
+--extra-index-url https://pytorch.org
+torch
+torchvision
+reflex[db]
+transformers
+pillow
+numpy
+opencv-python-headless
+exifread
+grad-cam
+reportlab

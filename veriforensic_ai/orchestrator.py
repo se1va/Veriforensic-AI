@@ -1,0 +1,186 @@
+import os
+"""
+Async Parallel Forensic Pipeline Orchestrator for VeriForensic AI.
+
+Coordinates concurrent execution of all six forensic analyzers, computes SHA-256
+file integrity hashes, and synthesizes a weighted multi-modal verdict.
+"""
+
+import asyncio
+import hashlib
+import time
+import uuid
+from pathlib import Path
+from typing import Tuple
+
+from PIL import Image
+
+from veriforensic_ai.analyzers.ai_classifier import analyze_with_ai_classifier
+from veriforensic_ai.analyzers.ela_analyzer import analyze_error_level
+from veriforensic_ai.analyzers.fft_analyzer import analyze_frequency_spectrum
+from veriforensic_ai.analyzers.gradcam_visualizer import generate_gradcam_explanation
+from veriforensic_ai.analyzers.metadata_inspector import inspect_image_metadata
+from veriforensic_ai.analyzers.noise_analyzer import analyze_sensor_noise
+from veriforensic_ai.config import SETTINGS
+from veriforensic_ai.schemas import (
+    AnalyzerResult,
+    ForensicReport,
+    MetadataBreakdown,
+    VerdictCategory,
+)
+
+
+def _compute_sha256(file_bytes: bytes) -> str:
+    """Calculate cryptographic SHA-256 fingerprint for evidence chain-of-custody."""
+    return hashlib.sha256(file_bytes).hexdigest()
+
+
+def _prepare_working_image(raw_bytes: bytes, scan_id: str, extension: str) -> Tuple[Path, str]:
+    """
+    Persist uploaded bytes safely to assets/forensic_runs and normalize oversized images.
+
+    Returns:
+        Tuple of (filesystem Path for analyzers, web URL path for frontend rendering).
+    """
+    safe_ext = extension.lower() if extension.lower() in SETTINGS.ALLOWED_EXTENSIONS else ".jpg"
+    original_filename = f"{scan_id}_original{safe_ext}"
+    full_path = SETTINGS.OUTPUT_DIR / original_filename
+    web_path = f"{os.getenv("PUBLIC_API_URL", "http://localhost:8000")}/{SETTINGS.UPLOAD_SUBDIR}/{original_filename}"
+
+    full_path.write_bytes(raw_bytes)
+
+    # Create a normalized working copy if resolution exceeds MAX_ANALYSIS_DIMENSION
+    with Image.open(full_path) as img:
+        if max(img.size) > SETTINGS.MAX_ANALYSIS_DIMENSION:
+            img.thumbnail(
+                (SETTINGS.MAX_ANALYSIS_DIMENSION, SETTINGS.MAX_ANALYSIS_DIMENSION),
+                Image.Resampling.LANCZOS,
+            )
+            img.save(full_path, quality=95)
+
+    return full_path, web_path
+
+
+def _fuse_forensic_verdict(
+    ai_res: AnalyzerResult,
+    ela_res: AnalyzerResult,
+    fft_res: AnalyzerResult,
+    noise_res: AnalyzerResult,
+    meta_res: AnalyzerResult,
+) -> Tuple[VerdictCategory, float, str]:
+    """
+    Combine independent forensic signals into a calibrated risk score and executive summary.
+    """
+    weighted_score = (
+        (ai_res.fake_probability * SETTINGS.WEIGHT_AI_CLASSIFIER)
+        + (ela_res.fake_probability * SETTINGS.WEIGHT_ELA_ANALYSIS)
+        + (fft_res.fake_probability * SETTINGS.WEIGHT_FFT_SPECTRUM)
+        + (noise_res.fake_probability * SETTINGS.WEIGHT_NOISE_RESIDUAL)
+        + (meta_res.fake_probability * SETTINGS.WEIGHT_METADATA_SIGNALS)
+    )
+
+    # Hard override if explicit AI generator provenance tags exist
+    if meta_res.fake_probability >= 94.0 or ai_res.fake_probability >= 78.0:
+        weighted_score = max(weighted_score, 85.0)
+    # Apply authenticity credit when genuine camera hardware EXIF is present and AI score is low
+    elif meta_res.fake_probability <= 18.0 and ai_res.fake_probability < 45.0:
+        weighted_score *= 0.72
+
+    final_score = round(min(max(weighted_score, 1.0), 99.5), 1)
+
+    if final_score >= 62.0:
+        verdict = VerdictCategory.SYNTHETIC
+        summary = (
+            f"THIS IMAGE IS FAKE ({final_score}% AI/Tamper Risk). Clear synthetic generation patterns "
+            "or embedded AI provenance markers were detected."
+        )
+    elif final_score >= 35.0:
+        verdict = VerdictCategory.SUSPICIOUS
+        summary = (
+            f"THIS IMAGE IS AI-EDITED / MODIFIED ({final_score}% Tamper Risk). Localized AI inpainting, "
+            "compression mismatches, or editing artifacts indicate digital alteration."
+        )
+    else:
+        verdict = VerdictCategory.AUTHENTIC
+        summary = (
+            f"THIS IMAGE APPEARS REAL ({100.0 - final_score:.1f}% Authenticity Confidence). Camera sensor noise, "
+            "frequency spectrum, and pixel structure match an unedited photograph."
+        )
+
+    return verdict, final_score, summary
+
+
+async def run_full_forensic_audit(
+    file_bytes: bytes,
+    original_filename: str,
+) -> ForensicReport:
+    """
+    Execute the complete 6-layer forensic audit asynchronously without blocking the event loop.
+
+    Args:
+        file_bytes: Raw binary content of the uploaded image.
+        original_filename: Client-provided filename.
+
+    Returns:
+        Fully populated ForensicReport ready for database storage and UI display.
+    """
+    pipeline_start = time.perf_counter()
+    scan_id = uuid.uuid4().hex[:12]
+    sha256_hash = _compute_sha256(file_bytes)
+    file_size_kb = round(len(file_bytes) / 1024.0, 2)
+    ext = Path(original_filename).suffix or ".jpg"
+
+    working_path, original_web_path = await asyncio.to_thread(
+        _prepare_working_image, file_bytes, scan_id, ext
+    )
+    path_str = str(working_path)
+
+    # Stage 1: Execute 5 independent analyzers concurrently across worker threads
+    ai_task = asyncio.to_thread(analyze_with_ai_classifier, path_str)
+    ela_task = asyncio.to_thread(analyze_error_level, path_str, scan_id)
+    fft_task = asyncio.to_thread(analyze_frequency_spectrum, path_str, scan_id)
+    noise_task = asyncio.to_thread(analyze_sensor_noise, path_str, scan_id)
+    meta_task = asyncio.to_thread(inspect_image_metadata, path_str)
+
+    ai_res, ela_res, fft_res, noise_res, meta_tuple = await asyncio.gather(
+        ai_task, ela_task, fft_task, noise_task, meta_task
+    )
+    meta_res, meta_breakdown = meta_tuple
+
+    # Stage 2: Generate Grad-CAM visual attention overlay informed by classifier output
+    gradcam_res = await asyncio.to_thread(
+        generate_gradcam_explanation, path_str, scan_id, ai_res.fake_probability
+    )
+
+    verdict, overall_score, executive_summary = _fuse_forensic_verdict(
+        ai_res=ai_res,
+        ela_res=ela_res,
+        fft_res=fft_res,
+        noise_res=noise_res,
+        meta_res=meta_res,
+    )
+
+    total_ms = round((time.perf_counter() - pipeline_start) * 1000.0, 2)
+
+    return ForensicReport(
+        scan_id=scan_id,
+        original_filename=original_filename,
+        sha256_hash=sha256_hash,
+        file_size_kb=file_size_kb,
+        verdict=verdict,
+        overall_fake_score=overall_score,
+        executive_summary=executive_summary,
+        total_processing_ms=total_ms,
+        original_web_path=original_web_path,
+        gradcam_web_path=gradcam_res.artifact_web_path or original_web_path,
+        ela_web_path=ela_res.artifact_web_path or original_web_path,
+        fft_web_path=fft_res.artifact_web_path or original_web_path,
+        noise_web_path=noise_res.artifact_web_path or original_web_path,
+        ai_result=ai_res,
+        gradcam_result=gradcam_res,
+        ela_result=ela_res,
+        fft_result=fft_res,
+        noise_result=noise_res,
+        metadata_result=meta_res,
+        metadata_details=meta_breakdown,
+    )

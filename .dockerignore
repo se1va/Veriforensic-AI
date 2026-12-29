@@ -1,0 +1,7 @@
+venv/
+__pycache__/
+*.pyc
+.git/
+.web/
+reflex.db
+uploaded_files/
