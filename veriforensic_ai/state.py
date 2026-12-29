@@ -168,9 +168,10 @@ class ForensicState(rx.State):
         if report.ai_result:
             self.ai_score, self.ai_summary, self.ai_findings = report.ai_result.fake_probability, report.ai_result.summary, report.ai_result.findings
             sc, dt = report.ai_result.sub_scores or {}, report.ai_result.sub_details or {}
-            self.brain1_score, self.brain1_detail = sc.get("brain1", 0.0), dt.get("brain1", "")
-            self.brain2_score, self.brain2_detail = sc.get("brain2", 0.0), dt.get("brain2", "")
-            self.brain3_score, self.brain3_detail = sc.get("brain3", 0.0), dt.get("brain3", "")
+            sc_d = sc if isinstance(sc, dict) else {}; dt_d = dt if isinstance(dt, dict) else {}
+            self.brain1_score, self.brain1_detail = sc_d.get("brain1", 0.0), dt_d.get("brain1", "")
+            self.brain2_score, self.brain2_detail = sc_d.get("brain2", 0.0), dt_d.get("brain2", "")
+            self.brain3_score, self.brain3_detail = sc_d.get("brain3", 0.0), dt_d.get("brain3", "")
         if report.gradcam_result:
             self.gradcam_summary, self.gradcam_findings = report.gradcam_result.summary, report.gradcam_result.findings
         if report.ela_result:

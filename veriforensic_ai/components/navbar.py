@@ -49,7 +49,7 @@ def navbar() -> rx.Component:
                 rx.link(
                     rx.hstack(
                         rx.center(
-                            rx.icon(tag="shield-check", size=20, color="#FFFFFF"),
+                            rx.image(src="/cyber_shield.png", width="38px", height="38px", object_fit="contain"),
                             width="36px",
                             height="36px",
                             border_radius="10px",

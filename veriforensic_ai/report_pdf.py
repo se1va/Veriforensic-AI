@@ -101,7 +101,8 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
         sc = report.ai_result.sub_scores
         dt = report.ai_result.sub_details or {}
         for b_key, b_name in [("brain1", "AI Brain 1: Swin-384-HiRes"), ("brain2", "AI Brain 2: SMOGY-Photoreal-AI"), ("brain3", "AI Brain 3: SigLIP-GenAI-v2")]:
-            rows.append([Paragraph(f"<i>{b_name}</i>", styles["body"]), f"{sc.get(b_key, 0.0):.1f}%", "95%", Paragraph(dt.get(b_key, ""), styles["body"])])
+            sc_d = sc if isinstance(sc, dict) else {}; dt_d = dt if isinstance(dt, dict) else {}
+            rows.append([Paragraph(f"<i>{b_name}</i>", styles["body"]), f"{sc_d.get(b_key, 0.0):.1f}%", "95%", Paragraph(str(dt_d.get(b_key, "")), styles["body"])])
     for item in [report.ai_result, report.ela_result, report.fft_result, report.noise_result, report.metadata_result]:
         if item:
             rows.append([Paragraph(f"<b>{item.analyzer_name}</b>", styles["body"]), f"{item.fake_probability:.1f}%", f"{item.confidence:.0f}%", Paragraph(item.summary, styles["body"])])
