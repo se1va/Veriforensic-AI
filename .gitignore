@@ -1,6 +1,8 @@
+
+.env
+*.pyc
+__pycache__/
+reflex.db
+uploaded_files/
 venv/
 .web/
-__pycache__/
-*.pyc
-uploaded_files/
-reflex.db

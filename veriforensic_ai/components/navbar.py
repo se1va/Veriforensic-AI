@@ -49,11 +49,11 @@ def navbar() -> rx.Component:
                 rx.link(
                     rx.hstack(
                         rx.center(
-                            rx.image(src="/cyber_shield.png", width="38px", height="38px", object_fit="contain"),
+                            rx.image(src="/veriforensic_azure_logo.png", width="38px", height="38px", object_fit="contain"),
                             width="36px",
                             height="36px",
                             border_radius="10px",
-                            background="linear-gradient(135deg, #2563EB, #1D4ED8)",
+                            background="transparent",
                         ),
                         rx.vstack(
                             rx.text(SETTINGS.APP_NAME, font_size="1.1rem", font_weight="800", color="#0F172A"),

@@ -66,6 +66,11 @@ class ForensicState(rx.State):
     brain2_detail: str = ""
     brain3_score: float = 0.0
     brain3_detail: str = ""
+    gemini_verifier_active: bool = False
+    gemini_verifier_status: str = ""
+    gemini_verifier_score: float = 0.0
+    gemini_verifier_report: str = ""
+    gemini_verifier_clues: List[str] = []
 
     gradcam_summary: str = ""
     gradcam_findings: List[str] = []
@@ -168,10 +173,23 @@ class ForensicState(rx.State):
         if report.ai_result:
             self.ai_score, self.ai_summary, self.ai_findings = report.ai_result.fake_probability, report.ai_result.summary, report.ai_result.findings
             sc, dt = report.ai_result.sub_scores or {}, report.ai_result.sub_details or {}
-            sc_d = sc if isinstance(sc, dict) else {}; dt_d = dt if isinstance(dt, dict) else {}
-            self.brain1_score, self.brain1_detail = sc_d.get("brain1", 0.0), dt_d.get("brain1", "")
-            self.brain2_score, self.brain2_detail = sc_d.get("brain2", 0.0), dt_d.get("brain2", "")
-            self.brain3_score, self.brain3_detail = sc_d.get("brain3", 0.0), dt_d.get("brain3", "")
+            sc_d = report.ai_result.sub_scores if (report.ai_result and isinstance(report.ai_result.sub_scores, dict)) else {}
+            dt_d = report.ai_result.sub_details if (report.ai_result and isinstance(report.ai_result.sub_details, dict)) else {}
+            self.brain1_score, self.brain1_detail = float(sc_d.get("brain1", 0.0)), str(dt_d.get("brain1", ""))
+            self.brain2_score, self.brain2_detail = float(sc_d.get("brain2", 0.0)), str(dt_d.get("brain2", ""))
+            ai_sum = (report.ai_result.summary if report.ai_result else "") or ""
+            gem_findings = [f for f in (report.ai_result.findings if report.ai_result else []) if f[:2] in ("1.", "2.", "3.", "4.", "5.") or "Check:" in f or "Conclusion:" in f]
+            if "Groq Vision Audit:" in ai_sum:
+                parts = ai_sum.split("Groq Vision Audit:", 1)
+                self.gemini_verifier_active = True
+                self.gemini_verifier_report = parts[1].strip()
+                self.gemini_verifier_status = "DOUBLE-VERIFIED BY GROQ VISION"
+                self.gemini_verifier_clues = gem_findings[:5]
+            else:
+                self.gemini_verifier_active = False
+                self.gemini_verifier_report = ""
+                self.gemini_verifier_clues = []
+            self.brain3_score, self.brain3_detail = float(sc_d.get("brain3", 0.0)), str(dt_d.get("brain3", ""))
         if report.gradcam_result:
             self.gradcam_summary, self.gradcam_findings = report.gradcam_result.summary, report.gradcam_result.findings
         if report.ela_result:

@@ -17,6 +17,13 @@ ENSEMBLE_MODELS: Tuple[Tuple[str, str, str], ...] = (
     ("brain3", "SigLIP-GenAI-v2", "Ateeqq/ai-vs-human-image-detector"),
 )
 
+def _is_grayscale_image(image_path: str) -> bool:
+    img = cv2.imread(image_path)
+    if img is None:
+        return False
+    b, g, r = cv2.split(img)
+    return float(np.mean(np.abs(r.astype(np.float32) - g.astype(np.float32)))) < 2.5
+
 def _score_from_label_dict(scores_map: Dict[str, float]) -> float:
     fake_exact = {"ai", "artificial", "fake", "deepfake", "synthetic", "generated", "ai_generated"}
     real_exact = {"hum", "human", "real", "realism", "authentic", "natural", "non_ai"}
@@ -63,6 +70,8 @@ def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
         ensemble_fake = (0.55 * b1) + (0.30 * sorted_s[1]) + (0.15 * sorted_s[0])
     elif sum(1 for s in valid_scores if s >= 65.0) >= 2:
         ensemble_fake = (0.55 * sorted_s[0]) + (0.45 * sorted_s[1])
+    elif _is_grayscale_image(image_path) and sub_scores.get("brain3", 0.0) >= 60.0:
+        ensemble_fake = max(sum(valid_scores) / len(valid_scores), 0.75 * sub_scores["brain3"] + 0.25 * max(valid_scores))
     else:
         ensemble_fake = sum(valid_scores) / len(valid_scores)
 

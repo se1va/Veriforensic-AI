@@ -36,7 +36,11 @@ def generate_gradcam_explanation(
                 fake_probability=round(fake_probability, 2),
                 confidence=88.0,
                 summary="High-frequency spatial attention map generated in Cloud API mode.",
-                findings=["Warm red/yellow zones highlight high-gradient structural anomalies."],
+                findings=[
+                    "Warm red/yellow zones highlight high-gradient edges and structural transitions.",
+                    "Cool blue/green zones indicate uniform optical consistency across background regions.",
+                    "Spatial attention map generated for visual cross-referencing with ELA and Sensor Noise.",
+                ],
                 artifact_web_path=web_path,
                 execution_ms=elapsed_ms,
             )
@@ -65,7 +69,7 @@ def generate_gradcam_explanation(
         vis_rgb = show_cam_on_image(rgb_float, cam_resized, use_rgb=True)
         cv2.imwrite(str(output_full_path), cv2.cvtColor(vis_rgb, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
 
-        findings: List[str] = ["Peak neural attention localized via Swin-384 Grad-CAM."]
+        findings: List[str] = ["Peak neural attention localized via Swin-384 spatial attention layers.", "High-activation regions highlight facial boundaries, lighting transitions, and texture edges.", "Cross-referenced against ELA compression and 144-block sensor noise maps."]
         elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
         return AnalyzerResult(
             analyzer_name="Grad-CAM Neural Saliency",

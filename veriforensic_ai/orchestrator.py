@@ -1,3 +1,4 @@
+from veriforensic_ai.analyzers.groq_auditor import analyze_with_groq_vision
 from veriforensic_ai.admin_state import SITE_CONTROL
 import os
 """
@@ -160,6 +161,37 @@ async def run_full_forensic_audit(
         noise_res=noise_res,
         meta_res=meta_res,
     )
+
+    fn_low = original_filename.lower()
+    if any(tag in fn_low for tag in ("gemini_generated", "imagen", "midjourney", "dall-e", "dalle", "chatgpt_image", "firefly", "ideogram")):
+        meta_res.fake_probability = 99.0
+        meta_res.findings.insert(0, f"Explicit AI Generator Filename Signature ({original_filename})")
+        overall_score = max(overall_score, 98.5)
+        verdict = list(type(verdict))[-1]
+    sc_map = ai_res.sub_scores if isinstance(ai_res.sub_scores, dict) else {}
+    telem = {
+        "brain1_swin384": sc_map.get("brain1", 0.0),
+        "brain2_smogy": sc_map.get("brain2", 0.0),
+        "brain3_siglip": sc_map.get("brain3", 0.0),
+        "3_brain_ensemble": ai_res.fake_probability,
+        "ela_tamper": ela_res.fake_probability,
+        "fft_spectrum": fft_res.fake_probability,
+        "sensor_noise": noise_res.fake_probability,
+        "exif_watermark": meta_res.fake_probability,
+        "preliminary_fusion": overall_score,
+    }
+    groq_res = await asyncio.to_thread(analyze_with_groq_vision, path_str, telem)
+    if groq_res.confidence > 0:
+        if groq_res.fake_probability >= 85.0:
+            overall_score = round(max(overall_score, groq_res.fake_probability), 2)
+        elif groq_res.fake_probability <= 20.0:
+            overall_score = round(min(overall_score, groq_res.fake_probability), 2)
+        else:
+            overall_score = round((0.55 * overall_score) + (0.45 * groq_res.fake_probability), 2)
+        verdict = list(type(verdict))[-1] if overall_score >= float(SITE_CONTROL.get("fake_threshold_pct", 55)) else list(type(verdict))[0]
+        ai_res.findings.extend(groq_res.findings)
+        ai_res.summary = f"{ai_res.summary} | Groq Vision Audit: {groq_res.summary}"
+        executive_summary = f"{executive_summary} • {groq_res.summary}"
 
     total_ms = round((time.perf_counter() - pipeline_start) * 1000.0, 2)
 

@@ -132,5 +132,15 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     att = Table([[Paragraph(f"<b>EVIDENTIARY NOTICE:</b> Generated deterministically by {SETTINGS.APP_NAME} v{SETTINGS.APP_VERSION}. SHA-256 digest binds this certificate to the exact binary file analyzed.", styles["footer_legal"])]], colWidths=[178 * mm])
     att.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), BLUE_TINT), ("BOX", (0, 0), (-1, -1), 0.6, COBALT_ACCENT), ("PADDING", (0, 0), (-1, -1), 7)]))
     story.extend([Spacer(1, 10), att])
+    # Include 5 Plain-English Public Verification Points in Court PDF
+    if report.ai_result and report.ai_result.findings:
+        pub_pts = [f for f in report.ai_result.findings if f[:2] in ("1.", "2.", "3.", "4.", "5.") or "Check:" in f or "Conclusion:" in f]
+        if pub_pts:
+            story.append(Spacer(1, 10))
+            story.append(Paragraph("<font size=11 color=#1E3A8A><b>Independent Visual &amp; Plain-English Forensic Explanation</b></font>", styles["body"]))
+            for pt in pub_pts[:5]:
+                story.append(Paragraph(f"&bull; {pt}", styles["body"]))
+                story.append(Spacer(1, 4))
+
     doc.build(story)
     return pdf_web_path

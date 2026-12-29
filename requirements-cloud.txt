@@ -1,7 +1,8 @@
-reflex[db]
+exifread
+groq
 huggingface-hub
-pillow
 numpy
 opencv-python-headless
-exifread
+pillow
+reflex[db]
 reportlab
