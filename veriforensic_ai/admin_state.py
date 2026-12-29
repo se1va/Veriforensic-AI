@@ -26,6 +26,8 @@ class AdminState(rx.State):
     is_authenticated: bool = False
     username_input: str = ""
     password_input: str = ""
+    show_login_pass: bool = False
+    show_rotate_pass: bool = False
     auth_error: str = ""
     admin_notice: str = ""
 
@@ -51,6 +53,12 @@ class AdminState(rx.State):
 
     def set_username_input(self, val: str) -> None:
         self.username_input = val
+
+    def toggle_show_login_pass(self) -> None:
+        self.show_login_pass = not self.show_login_pass
+
+    def toggle_show_rotate_pass(self) -> None:
+        self.show_rotate_pass = not self.show_rotate_pass
 
     def set_password_input(self, val: str) -> None:
         self.password_input = val
