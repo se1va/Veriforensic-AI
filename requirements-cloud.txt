@@ -1,0 +1,7 @@
+reflex[db]
+huggingface-hub
+pillow
+numpy
+opencv-python-headless
+exifread
+reportlab
