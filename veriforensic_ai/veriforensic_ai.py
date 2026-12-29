@@ -72,6 +72,7 @@ def _configure_backend_api(api: Starlette) -> Starlette:
     return api
 
 app = rx.App(
+    favicon="/shield.png",
     theme=rx.theme(appearance="light", has_background=True, accent_color="blue", gray_color="slate", radius="large"),
     api_transformer=_configure_backend_api,
 )
