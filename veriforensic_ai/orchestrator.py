@@ -196,27 +196,28 @@ async def run_full_forensic_audit(
     total_ms = round((time.perf_counter() - pipeline_start) * 1000.0, 2)
 
     def _to_data_url(web_or_disk_path: str, fallback_disk_path: str) -> str:
-    import base64, io
-    from PIL import Image
-    candidates = [
-        web_or_disk_path.lstrip("/"),
-        f"assets/{web_or_disk_path.lstrip("/")}",
-        f"uploaded_files/{web_or_disk_path.lstrip("/")}",
-        fallback_disk_path,
-    ]
-    for cand in candidates:
-        if cand and os.path.exists(cand):
-            try:
-                with Image.open(cand) as im:
-                    im = im.convert("RGB")
-                    im.thumbnail((960, 960))
-                    buf = io.BytesIO()
-                    im.save(buf, format="JPEG", quality=84)
-                    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
-            except Exception:
-                continue
-    return web_or_disk_path
+        import base64, io
+        from PIL import Image
+        candidates = [
+            web_or_disk_path.lstrip("/"),
+            f"assets/{web_or_disk_path.lstrip("/")}",
+            f"uploaded_files/{web_or_disk_path.lstrip("/")}",
+            fallback_disk_path,
+        ]
+        for cand in candidates:
+            if cand and os.path.exists(cand):
+                try:
+                    with Image.open(cand) as im:
+                        im = im.convert("RGB")
+                        im.thumbnail((960, 960))
+                        buf = io.BytesIO()
+                        im.save(buf, format="JPEG", quality=84)
+                        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+                except Exception:
+                    continue
+        return web_or_disk_path
 
+    orig_url = _to_data_url(original_web_path, path_str)
     orig_url = _to_data_url(original_web_path, path_str)
     return ForensicReport(
         scan_id=scan_id,
