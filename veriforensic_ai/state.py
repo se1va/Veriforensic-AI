@@ -189,7 +189,7 @@ class ForensicState(rx.State):
         self.has_report, self.active_evidence_tab = True, "marked"
 
     def run_sample_demo(self, sample_type: str):
-        if self.completed_scans_count >= 1 and not self.has_submitted_review:
+        if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
             return
         raw_bytes, filename = generate_sample_evidence(sample_type)
@@ -200,12 +200,12 @@ class ForensicState(rx.State):
         return ForensicState.run_background_audit
 
     async def handle_image_upload(self, files: List[rx.UploadFile]):
-        if not SITE_CONTROL.get("uploads_enabled", True):
+        if SITE_CONTROL.get("maintenance_mode", False) or not SITE_CONTROL.get("uploads_enabled", True):
             self.error_message = "Service Notice: Public image uploads are temporarily paused by the administrator."
             return
         if not files:
             return
-        if self.completed_scans_count >= 1 and not self.has_submitted_review:
+        if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
             return
         client_id = self.router.session.client_token or "anonymous"
@@ -224,7 +224,7 @@ class ForensicState(rx.State):
         if not is_ok:
             self.error_message = sec_msg
             return
-        if len(file_bytes) > SETTINGS.MAX_FILE_SIZE_BYTES:
+        if len(file_bytes) > (int(SITE_CONTROL.get("max_upload_mb", 30)) * 1024 * 1024):
             self.error_message = "File exceeds the 30 MB enterprise upload limit."
             return
         staging_key = uuid.uuid4().hex

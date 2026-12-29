@@ -1,6 +1,7 @@
 """Mobile-Responsive Enterprise SaaS Navigation Header for VeriForensic AI."""
 
 import reflex as rx
+from veriforensic_ai.admin_state import AdminState
 from veriforensic_ai.config import SETTINGS
 
 def _nav_link(label: str, href: str, icon_tag: str) -> rx.Component:
@@ -23,6 +24,26 @@ def _nav_link(label: str, href: str, icon_tag: str) -> rx.Component:
 def navbar() -> rx.Component:
     """Render responsive navigation across desktop and mobile viewports."""
     return rx.box(
+        rx.cond(
+            AdminState.active_announcement != "",
+            rx.center(
+                rx.text(AdminState.active_announcement, font_size="0.82rem", font_weight="700", color="#FFFFFF"),
+                background="#2563EB",
+                padding_y="2",
+                padding_x="4",
+                width="100%",
+            ),
+        ),
+        rx.cond(
+            AdminState.maintenance_mode,
+            rx.center(
+                rx.text("SYSTEM NOTICE: VeriForensic AI is currently undergoing scheduled maintenance. Please check back shortly.", font_size="0.82rem", font_weight="700", color="#991B1B"),
+                background="#FEE2E2",
+                padding_y="2",
+                padding_x="4",
+                width="100%",
+            ),
+        ),
         rx.vstack(
             rx.hstack(
                 rx.link(

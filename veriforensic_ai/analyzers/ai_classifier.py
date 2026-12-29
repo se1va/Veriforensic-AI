@@ -54,6 +54,10 @@ def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
         return AnalyzerResult("3-Brain Cloud AI", 35.0, 40.0, "Cloud inference rate-limited; relying on ELA/Noise forensics.", findings, round((time.perf_counter() - start_time) * 1000, 2), sub_scores, sub_details)
 
     sorted_s = sorted(valid_scores, reverse=True)
+    if len(sorted_s) == 1:
+        ensemble_fake = sorted_s[0]
+        elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
+        return AnalyzerResult("3-Brain Cloud AI", round(ensemble_fake, 2), 90.0, "Cloud neural analysis completed.", findings, elapsed_ms, sub_scores, sub_details)
     b1 = sub_scores.get("brain1", 50.0)
     if b1 < 10.0 and sorted_s[1] < 85.0:
         ensemble_fake = (0.55 * b1) + (0.30 * sorted_s[1]) + (0.15 * sorted_s[0])
