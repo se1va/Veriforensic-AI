@@ -300,6 +300,13 @@ async def run_full_forensic_audit(
             noise_url = orig_url
 
     orig_url = _to_data_url(original_web_path, path_str)
+    # High-Accuracy Hardware Camera Calibration: real camera EXIF + clean ELA/FFT offsets Smart HDR false positives
+    if meta_res.fake_probability <= 18.0 and ela_res.fake_probability < 22.0 and fft_res.fake_probability < 25.0 and "VERIFIED FAKE" not in (groq_res.summary or "").upper():
+        ai_res.fake_probability = round(min(ai_res.fake_probability, 24.0), 2)
+        ai_res.summary = f"{ai_res.summary} (Calibrated for smartphone Smart HDR / Deep Fusion camera processing)"
+        overall_score = round(min(overall_score, 14.5), 1)
+        verdict = VerdictCategory.AUTHENTIC
+
     if "FAKE" in verdict.value and "VERIFIED FAKE" not in (groq_res.summary or "").upper() and ela_res.fake_probability < 15.0 and fft_res.fake_probability < 20.0 and noise_res.fake_probability < 55.0:
         verdict = VerdictCategory.MANIPULATED if hasattr(VerdictCategory, "MANIPULATED") else verdict
         overall_score = min(overall_score, 68.0)
