@@ -35,27 +35,41 @@ def _score_from_label_dict(scores_map: Dict[str, float]) -> float:
             return round((1.0 - prob) * 100.0, 2)
     return round(next(iter(scores_map.values()), 0.5) * 100.0, 2)
 
+CLOUD_FALLBACK_MODELS: Dict[str, Tuple[str, ...]] = {
+    "brain1": ("haywoodsloan/ai-image-detector-deploy", "Organika/sdxl-detector", "umm-maybe/AI-image-detector"),
+    "brain2": ("smogy/SMOGY-Ai-images-detector", "umm-maybe/AI-image-detector", "dima806/deepfake_vs_real_image_detection"),
+    "brain3": ("Ateeqq/ai-vs-human-image-detector", "dima806/deepfake_vs_real_image_detection", "Organika/sdxl-detector"),
+}
+
 def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
     from huggingface_hub import InferenceClient
 
     start_time = time.perf_counter()
-    client = InferenceClient(token=hf_token)
+    client = InferenceClient(provider="hf-inference", token=hf_token)
     sub_scores: Dict[str, float] = {"brain1": 0.0, "brain2": 0.0, "brain3": 0.0}
     sub_details: Dict[str, str] = {}
     findings: List[str] = []
     valid_scores: List[float] = []
 
-    for key, alias, model_id in ENSEMBLE_MODELS:
-        try:
-            preds = client.image_classification(image_path, model=model_id)
-            label_map = {p.label: float(p.score) for p in preds}
-            pct = _score_from_label_dict(label_map)
-            sub_scores[key] = pct
-            sub_details[key] = f"Cloud Neural Score: {pct:.1f}%"
-            findings.append(f"{alias} (Cloud): {pct:.1f}%")
-            valid_scores.append(pct)
-        except Exception as err:
-            sub_details[key] = f"Cloud fallback ({str(err)[:35]})"
+    for key, alias, _ in ENSEMBLE_MODELS:
+        candidates = CLOUD_FALLBACK_MODELS.get(key, ())
+        scored = False
+        last_err = ""
+        for model_id in candidates:
+            try:
+                preds = client.image_classification(image_path, model=model_id)
+                label_map = {p.label: float(p.score) for p in preds}
+                pct = _score_from_label_dict(label_map)
+                sub_scores[key] = pct
+                sub_details[key] = f"Cloud Neural Score: {pct:.1f}%"
+                findings.append(f"{alias} (Cloud): {pct:.1f}%")
+                valid_scores.append(pct)
+                scored = True
+                break
+            except Exception as err:
+                last_err = str(err)[:45]
+        if not scored:
+            sub_details[key] = f"Cloud fallback ({last_err})"
 
     if not valid_scores:
         return AnalyzerResult("3-Brain Cloud AI", 35.0, 40.0, "Cloud inference rate-limited; relying on ELA/Noise forensics.", findings, round((time.perf_counter() - start_time) * 1000, 2), sub_scores, sub_details)
