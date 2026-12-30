@@ -120,7 +120,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
         ["File Size & Dimensions", f"{report.file_size_kb} KB  |  {dims}"],
         ["Processing Latency", f"{report.total_processing_ms} ms (6 Parallel Engines)"],
     ], colWidths=[48 * mm, 130 * mm])
-    c_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, -1), SURFACE_TINT), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"), ("FONTSIZE", (0, 0), (-1, -1), 8.8), ("PADDING", (0, 0), (-1, -1), 5)]))
+    c_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, -1), SURFACE_TINT), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"), ("FONTSIZE", (0, 0), (-1, -1), 8.8), ("PADDING", (0, 0), (-1, -1), 4)]))
     story.append(c_tbl)
 
     story.append(Paragraph("2. EXECUTIVE FORENSIC DETERMINATION", styles["section_header"]))
@@ -145,7 +145,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
         if item:
             rows.append([Paragraph(f"<b>{item.analyzer_name}</b>", styles["body"]), f"{item.fake_probability:.1f}%", f"{item.confidence:.0f}%", Paragraph(item.summary, styles["body"])])
     m_tbl = Table(rows, colWidths=[45 * mm, 20 * mm, 20 * mm, 93 * mm])
-    m_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), NAVY_PRIMARY), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, SURFACE_TINT]), ("PADDING", (0, 0), (-1, -1), 5)]))
+    m_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), NAVY_PRIMARY), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, SURFACE_TINT]), ("PADDING", (0, 0), (-1, -1), 4)]))
     story.extend([m_tbl, PageBreak(), Paragraph("4. VISUAL FORENSIC EVIDENCE PLATES", styles["section_header"])])
 
     pw, ph = 82 * mm, 55 * mm
@@ -155,7 +155,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
         [_scaled_image(report.ela_web_path, pw, ph), _scaled_image(report.fft_web_path, pw, ph)],
         [Paragraph("<b>Plate C:</b> Error Level Analysis (ELA)", styles["caption"]), Paragraph("<b>Plate D:</b> 2D FFT Frequency Spectrum", styles["caption"])],
     ], colWidths=[89 * mm, 89 * mm])
-    p_tbl.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("ALIGN", (0, 0), (-1, -1), "CENTER"), ("BACKGROUND", (0, 1), (-1, 1), SURFACE_TINT), ("BACKGROUND", (0, 3), (-1, 3), SURFACE_TINT), ("PADDING", (0, 0), (-1, -1), 5)]))
+    p_tbl.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("ALIGN", (0, 0), (-1, -1), "CENTER"), ("BACKGROUND", (0, 1), (-1, 1), SURFACE_TINT), ("BACKGROUND", (0, 3), (-1, 3), SURFACE_TINT), ("PADDING", (0, 0), (-1, -1), 4)]))
     story.append(p_tbl)
 
     story.append(Paragraph("5. EXIF METADATA &amp; EVIDENTIARY NOTICE", styles["section_header"]))
