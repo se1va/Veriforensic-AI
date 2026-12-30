@@ -63,7 +63,7 @@ def analyze_sensor_noise(image_path: str, scan_id: str) -> AnalyzerResult:
             summary = "Uniform physical sensor noise distribution across all 144 spatial blocks."
 
         elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
-        return AnalyzerResult("PRNU Sensor Noise Audit", round(fake_prob, 2), 86.0, summary, findings, web_path, elapsed_ms)
+        return AnalyzerResult("PRNU Sensor Noise Audit", round(fake_prob, 2), 86.0, summary, findings, artifact_web_path=web_path, execution_ms=elapsed_ms)
 
     except Exception as exc:
         elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)

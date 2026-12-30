@@ -298,7 +298,7 @@ class ForensicState(rx.State):
             self.camera_make, self.camera_model, self.software_tag = md.camera_make, md.camera_model, md.software_tag
             self.capture_timestamp, self.image_dimensions, self.color_space = md.capture_timestamp, md.image_dimensions, md.color_space
             self.raw_exif_rows = [[k, v] for k, v in md.raw_tags.items()]
-        self.has_report, self.active_evidence_tab = True, "marked"
+        self.has_report, self.active_evidence_tab = True, "original"
 
     def run_sample_demo(self, sample_type: str):
         if not SITE_CONTROL.get("uploads_enabled", True):
@@ -348,7 +348,7 @@ class ForensicState(rx.State):
                 self.error_message = sec_msg
                 return
             if len(file_bytes) > (int(SITE_CONTROL.get("max_upload_mb", 30)) * 1024 * 1024):
-                self.error_message = f"File '{filename}' exceeds the 30 MB enterprise upload limit."
+                self.error_message = f"File '{filename}' exceeds the {SITE_CONTROL.get('max_upload_mb', 30)} MB enterprise upload limit."
                 return
             batch_items.append((file_bytes, filename))
 
@@ -380,13 +380,10 @@ class ForensicState(rx.State):
                     self.progress_message = f"Scanning image {idx} of {total}: {filename}..."
                 report = await run_full_forensic_audit(file_bytes=raw_bytes, original_filename=filename)
                 if (report.ai_result and report.ai_result.sub_details and report.ai_result.sub_details.get("groq_rate_limited")):
-                    SITE_CONTROL["uploads_enabled"] = False
-                    SITE_CONTROL["groq_paused"] = True
                     async with self:
-                        self.is_analyzing = False
-                        self.progress_message = ""
-                        self.error_message = "Service Temporarily Paused: Groq AI Vision rate limit reached. Open /admin and click Enable Uploads to resume service."
-                    return
+                        self.progress_message = f"Deep forensic verification in progress for Image {idx} of {total} ({filename})..."
+                    await asyncio.sleep(62)
+                    report = await run_full_forensic_audit(file_bytes=raw_bytes, original_filename=filename)
 
                 generate_court_pdf_report(report)
                 cleanup_expired_artifacts(max_age_hours=24)

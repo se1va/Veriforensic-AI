@@ -56,13 +56,7 @@ def _build_styles() -> dict:
 
 def _base64_to_tmp_path(web_path: str) -> str:
     import base64, hashlib, tempfile
-    if web_path and os.path.isfile(str(web_path)):
-        img = RLImage(str(web_path))
-        ow, oh = float(img.imageWidth), float(img.imageHeight)
-        ratio = min(max_w / max(ow, 1.0), max_h / max(oh, 1.0))
-        img.drawWidth, img.drawHeight = ow * ratio, oh * ratio
-        return img
-    if False:
+    if isinstance(web_path, str) and web_path.startswith("data:image/") and ";base64," in web_path:
         try:
             raw = base64.b64decode(web_path.split(";base64,", 1)[1])
             h = hashlib.md5(raw[:256]).hexdigest()[:12]

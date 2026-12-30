@@ -52,16 +52,13 @@ def verdict_banner() -> rx.Component:
                     ),
                     rx.text(ForensicState.executive_summary, font_size="0.98rem", color="#1E293B", line_height="1.55"),
                     rx.text(f"Evidence: {ForensicState.original_filename} ({ForensicState.file_size_kb} KB)  •  SHA-256: {ForensicState.sha256_hash}", font_size="0.74rem", font_family="monospace", color="#64748B"),
-                    rx.link(
-                        rx.button(
-                            rx.icon(tag="file-down", size=16),
-                            "Download Official Court PDF Dossier",
-                            color_scheme="blue",
-                            size="2",
-                            cursor="pointer",
-                        ),
+                    rx.button(
+                        rx.icon(tag="file-down", size=16),
+                        "Download Official Court PDF Dossier",
                         on_click=ForensicState.download_current_pdf,
-                        
+                        color_scheme="blue",
+                        size="2",
+                        cursor="pointer",
                     ),
                     spacing="3",
                     align_items="start",

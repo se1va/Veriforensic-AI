@@ -92,6 +92,7 @@ def navbar() -> rx.Component:
                 _nav_link("Lab", "/lab", "scan-search"),
                 _nav_link("Verify", "/verify", "badge-check"),
                 _nav_link("Archive", "/history", "database"),
+                _nav_link("Guide", "/methodology", "book-open"),
                 class_name="vf-mobile-nav",
                 wrap="wrap",
                 justify="center",
