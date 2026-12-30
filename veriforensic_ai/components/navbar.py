@@ -24,6 +24,7 @@ def _nav_link(label: str, href: str, icon_tag: str) -> rx.Component:
 def navbar() -> rx.Component:
     """Render responsive navigation across desktop and mobile viewports."""
     return rx.box(
+        rx.el.style("@media (min-width: 768px) { .vf-mobile-nav { display: none !important; } }"),
         rx.cond(
             AdminState.active_announcement != "",
             rx.center(
@@ -91,7 +92,7 @@ def navbar() -> rx.Component:
                 _nav_link("Lab", "/lab", "scan-search"),
                 _nav_link("Verify", "/verify", "badge-check"),
                 _nav_link("Archive", "/history", "database"),
-                display={"base": "flex", "md": "none"},
+                class_name="vf-mobile-nav",
                 wrap="wrap",
                 justify="center",
                 spacing="1",
