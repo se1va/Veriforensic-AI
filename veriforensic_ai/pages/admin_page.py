@@ -46,6 +46,59 @@ def admin_page() -> rx.Component:
                 ),
                 system_tuning_card(),
                 password_rotation_card(),
+                rx.box(
+                    rx.vstack(
+                        rx.hstack(
+                            rx.icon(tag="images", size=20, color="#2563EB"),
+                            rx.text("Sample Evidence Image Manager (Live Lab Demo Buttons)", font_weight="800", font_size="1.05rem", color="#0F172A"),
+                            rx.spacer(),
+                            rx.cond(AdminState.sample_status_msg != "", rx.badge(AdminState.sample_status_msg, color_scheme="green", variant="soft")),
+                            width="100%",
+                            align_items="center",
+                            wrap="wrap",
+                        ),
+                        rx.text("Upload custom images to replace the 3 instant demo buttons on /lab (Sample Real Photo, Sample AI Image, Sample Edited Receipt).", font_size="0.82rem", color="#64748B"),
+                        rx.grid(
+                            *[
+                                rx.box(
+                                    rx.vstack(
+                                        rx.text(title, font_weight="700", font_size="0.88rem", color="#0F172A"),
+                                        rx.upload(
+                                            rx.button(f"Choose {title}", size="2", variant="soft", color_scheme="blue", width="100%", cursor="pointer"),
+                                            id=f"admin_sample_{slot}",
+                                            accept={"image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"]},
+                                            max_files=1,
+                                            width="100%",
+                                        ),
+                                        rx.hstack(
+                                            rx.button("Save Image", size="2", color_scheme="blue", on_click=AdminState.upload_custom_sample(slot, rx.upload_files(upload_id=f"admin_sample_{slot}")), flex="1", cursor="pointer"),
+                                            rx.button("Reset", size="2", variant="outline", color_scheme="gray", on_click=AdminState.reset_custom_sample(slot), cursor="pointer"),
+                                            width="100%",
+                                            spacing="2",
+                                        ),
+                                        spacing="2",
+                                        width="100%",
+                                    ),
+                                    padding="4",
+                                    border_radius="12px",
+                                    background="#F8FAFC",
+                                    border="1px solid #E2E8F0",
+                                )
+                                for slot, title in [("real", "Sample Real Photo"), ("ai", "Sample AI Image"), ("edited", "Sample Edited Receipt")]
+                            ],
+                            columns=rx.breakpoints(initial="1", md="3"),
+                            spacing="3",
+                            width="100%",
+                        ),
+                        spacing="3",
+                        width="100%",
+                    ),
+                    padding="5",
+                    border_radius="14px",
+                    background="#FFFFFF",
+                    border="1px solid #E2E8F0",
+                    width="100%",
+                ),
                 rx.grid(
                     rx.box(
                         rx.vstack(

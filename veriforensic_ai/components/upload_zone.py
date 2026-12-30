@@ -96,7 +96,8 @@ def upload_zone() -> rx.Component:
                         border="1px solid #BFDBFE",
                     ),
                     rx.text("Drop suspicious or original image here, or click to browse", font_size="1.05rem", font_weight="700", color="#0F172A", text_align="center"),
-                    rx.text("Supports JPG, PNG, and WEBP up to 30 MB • Automatic SHA-256 chain-of-custody hashing", font_size="0.82rem", color="#64748B", text_align="center"),
+                    rx.text("Supports single or batch uploads (up to 10 JPG, PNG, WEBP files) • Automatic SHA-256 chain-of-custody hashing", font_size="0.82rem", color="#64748B", text_align="center"),
+                    rx.button(rx.icon(tag="folder-open", size=15), "Choose Image File", color_scheme="blue", variant="solid", size="2", cursor="pointer"),
                     rx.hstack(
                         rx.badge("ViT Neural Detector", variant="soft", color_scheme="blue"),
                         rx.badge("Grad-CAM Heatmap", variant="soft", color_scheme="indigo"),
@@ -118,7 +119,7 @@ def upload_zone() -> rx.Component:
             ),
             id=UPLOAD_ID,
             accept={"image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"], "image/webp": [".webp"]},
-            max_files=1,
+            max_files=10,
             disabled=ForensicState.is_analyzing,
             on_drop=ForensicState.handle_image_upload(rx.upload_files(upload_id=UPLOAD_ID)),
             border="2px dashed #93C5FD",

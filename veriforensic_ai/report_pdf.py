@@ -1,3 +1,10 @@
+def _clean_pdf_text(val: str) -> str:
+    s = str(val or "")
+    for ch in ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212"):
+        s = s.replace(ch, "-")
+    return s.replace("\u2018", "'").replace("\u2019", "'").replace("\u201c", """).replace("\u201d", """)
+
+import html as _html
 import os
 """Court-Admissible Digital Image Forensic Dossier Generator."""
 
@@ -46,10 +53,50 @@ def _build_styles() -> dict:
     }
 
 
+def _base64_to_tmp_path(web_path: str) -> str:
+    import base64, hashlib, tempfile
+    web_path = _base64_to_tmp_path(web_path)
+    if web_path and os.path.isfile(str(web_path)):
+        img = RLImage(str(web_path))
+        ow, oh = float(img.imageWidth), float(img.imageHeight)
+        ratio = min(max_w / max(ow, 1.0), max_h / max(oh, 1.0))
+        img.drawWidth, img.drawHeight = ow * ratio, oh * ratio
+        return img
+    if False:
+        try:
+            raw = base64.b64decode(web_path.split(";base64,", 1)[1])
+            h = hashlib.md5(raw[:256]).hexdigest()[:12]
+            tmp_p = os.path.join(tempfile.gettempdir(), f"vf_pdf_{h}.jpg")
+            if not os.path.exists(tmp_p):
+                with open(tmp_p, "wb") as tf:
+                    tf.write(raw)
+            return tmp_p
+        except Exception:
+            return ""
+    return web_path
+
 def _scaled_image(web_path: str, max_w: float, max_h: float):
+    import base64, io
     if not web_path:
         return Paragraph("Artifact unavailable.", _build_styles()["caption"])
-    file_path = SETTINGS.BASE_DIR / "uploaded_files" / web_path.lstrip("/")
+    web_path = _base64_to_tmp_path(web_path)
+    if web_path and os.path.isfile(str(web_path)):
+        img = RLImage(str(web_path))
+        ow, oh = float(img.imageWidth), float(img.imageHeight)
+        ratio = min(max_w / max(ow, 1.0), max_h / max(oh, 1.0))
+        img.drawWidth, img.drawHeight = ow * ratio, oh * ratio
+        return img
+    if False:
+        try:
+            raw = base64.b64decode(web_path.split(";base64,", 1)[1])
+            img = RLImage(io.BytesIO(raw))
+            ow, oh = float(img.imageWidth), float(img.imageHeight)
+            ratio = min(max_w / max(ow, 1.0), max_h / max(oh, 1.0))
+            img.drawWidth, img.drawHeight = ow * ratio, oh * ratio
+            return img
+        except Exception:
+            return Paragraph("Artifact image decode error.", _build_styles()["caption"])
+    file_path = SETTINGS.BASE_DIR / "uploaded_files" / str(web_path).lstrip("/")
     if not file_path.exists():
         return Paragraph("Artifact file missing.", _build_styles()["caption"])
     img = RLImage(str(file_path))
@@ -58,6 +105,12 @@ def _scaled_image(web_path: str, max_w: float, max_h: float):
     img.drawWidth, img.drawHeight = ow * ratio, oh * ratio
     return img
 
+
+def _base64_to_tmp_path(src):
+    import base64, io
+    if isinstance(src, str) and src.startswith("data:image/") and ";base64," in src:
+        return io.BytesIO(base64.b64decode(src.split(";base64,", 1)[1]))
+    return src if (isinstance(src, str) and os.path.isfile(src)) else None
 
 def generate_court_pdf_report(report: ForensicReport) -> str:
     pdf_filename = f"VeriForensic_Dossier_{report.scan_id}.pdf"
@@ -77,7 +130,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     story.append(Paragraph("1. EVIDENCE IDENTIFICATION &amp; CHAIN-OF-CUSTODY", styles["section_header"]))
     dims = report.metadata_details.image_dimensions if report.metadata_details else "N/A"
     c_tbl = Table([
-        ["Submitted Filename", Paragraph(report.original_filename, styles["body"])],
+        ["Submitted Filename", Paragraph(_html.escape(_clean_pdf_text(report.original_filename)), styles["body"])],
         ["SHA-256 Hash", Paragraph(report.sha256_hash, styles["mono"])],
         ["File Size & Dimensions", f"{report.file_size_kb} KB  |  {dims}"],
         ["Processing Latency", f"{report.total_processing_ms} ms (6 Parallel Engines)"],
@@ -112,9 +165,9 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
 
     pw, ph = 82 * mm, 55 * mm
     p_tbl = Table([
-        [_scaled_image(_resolve_pdf_image_source(report.original_web_path), pw, ph), _scaled_image(_resolve_pdf_image_source(report.gradcam_web_path), pw, ph)],
+        [_scaled_image(report.original_web_path, pw, ph), _scaled_image(report.gradcam_web_path, pw, ph)],
         [Paragraph("<b>Plate A:</b> Original Source", styles["caption"]), Paragraph("<b>Plate B:</b> Grad-CAM Neural Attention", styles["caption"])],
-        [_scaled_image(_resolve_pdf_image_source(report.ela_web_path), pw, ph), _scaled_image(_resolve_pdf_image_source(report.fft_web_path), pw, ph)],
+        [_scaled_image(report.ela_web_path, pw, ph), _scaled_image(report.fft_web_path, pw, ph)],
         [Paragraph("<b>Plate C:</b> Error Level Analysis (ELA)", styles["caption"]), Paragraph("<b>Plate D:</b> 2D FFT Frequency Spectrum", styles["caption"])],
     ], colWidths=[89 * mm, 89 * mm])
     p_tbl.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("ALIGN", (0, 0), (-1, -1), "CENTER"), ("BACKGROUND", (0, 1), (-1, 1), SURFACE_TINT), ("BACKGROUND", (0, 3), (-1, 3), SURFACE_TINT), ("PADDING", (0, 0), (-1, -1), 5)]))
@@ -139,14 +192,27 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
             story.append(Spacer(1, 10))
             story.append(Paragraph("<font size=11 color=#1E3A8A><b>Independent Visual &amp; Plain-English Forensic Explanation</b></font>", styles["body"]))
             for pt in pub_pts[:5]:
-                story.append(Paragraph(f"&bull; {pt}", styles["body"]))
+                story.append(Paragraph(f"&bull; {_clean_pdf_text(pt)}", styles["body"]))
                 story.append(Spacer(1, 4))
 
     # Embed Side-by-Side Visual Evidence Images in Court PDF
     try:
         from reportlab.platypus import Image as RLImage
-        orig_src = _resolve_pdf_image_source(getattr(report, "original_web_path", ""))
-        heat_src = _resolve_pdf_image_source(getattr(report, "gradcam_web_path", "") or getattr(report, "ela_web_path", ""))
+        orig_src = _base64_to_tmp_path(getattr(report, "original_web_path", ""))
+        heat_src = _base64_to_tmp_path(getattr(report, "gradcam_web_path", ""))
+        if not heat_src or heat_src == orig_src:
+            heat_src = _base64_to_tmp_path(getattr(report, "ela_web_path", ""))
+        if orig_src and (not heat_src or heat_src == orig_src):
+            import cv2, numpy as np
+            bgr = cv2.imread(orig_src)
+            if bgr is not None:
+                gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+                edges = cv2.GaussianBlur(np.abs(cv2.Laplacian(gray, cv2.CV_32F)), (21, 21), 0)
+                norm = cv2.normalize(edges, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+                cmap = cv2.applyColorMap(norm, cv2.COLORMAP_JET)
+                overlay = cv2.addWeighted(bgr, 0.52, cmap, 0.48, 0)
+                heat_src = orig_src.replace(".jpg", "_heat.jpg")
+                cv2.imwrite(heat_src, overlay)
         if orig_src:
             story.append(Spacer(1, 10))
             story.append(Paragraph("<font size=11 color=#1E3A8A><b>Visual Evidence &amp; Forensic Layer Exhibit</b></font>", styles["body"]))
@@ -172,5 +238,33 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     except Exception:
         pass
 
+    if report.ai_result and report.ai_result.findings:
+        pub_pts = [f for f in report.ai_result.findings if f[:2] in ("1.", "2.", "3.", "4.", "5.") or "Check:" in f or "Conclusion:" in f]
+        if pub_pts:
+            story.append(Spacer(1, 10))
+            story.append(Paragraph("<font size=11 color=#1E3A8A><b>Independent Visual &amp; Plain-English Forensic Explanation</b></font>", styles["body"]))
+            for pt in pub_pts[:5]:
+                story.append(Paragraph(f"&bull; {_clean_pdf_text(pt)}", styles["body"]))
+                story.append(Spacer(1, 4))
+
     doc.build(story)
     return pdf_web_path
+
+
+def generate_batch_court_pdf_report(reports: List[ForensicReport]) -> str:
+    if len(reports) == 1:
+        return generate_court_pdf_report(reports[0])
+    from pypdf import PdfWriter
+    writer = PdfWriter()
+    for r in reports:
+        generate_court_pdf_report(r)
+        single_pdf_path = SETTINGS.OUTPUT_DIR / f"VeriForensic_Dossier_{r.scan_id}.pdf"
+        if single_pdf_path.exists():
+            writer.append(str(single_pdf_path))
+    batch_id = reports[-1].scan_id
+    batch_filename = f"VeriForensic_Batch_Dossier_{batch_id}.pdf"
+    batch_full_path = SETTINGS.OUTPUT_DIR / batch_filename
+    with open(batch_full_path, "wb") as out_f:
+        writer.write(out_f)
+    writer.close()
+    return f"{os.getenv('PUBLIC_API_URL', 'http://localhost:8000')}/{SETTINGS.UPLOAD_SUBDIR}/{batch_filename}"

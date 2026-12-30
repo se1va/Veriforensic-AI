@@ -31,6 +31,33 @@ SITE_CONTROL: Dict[str, Any] = {
 }
 
 class AdminState(rx.State):
+    sample_status_msg: str = ""
+
+    async def upload_custom_sample(self, slot: str, files: List[rx.UploadFile]):
+        if not self.is_authenticated or not files:
+            return
+        import os, io
+        from PIL import Image
+        os.makedirs(os.path.join("assets", "custom_samples"), exist_ok=True)
+        raw = await files[0].read()
+        with Image.open(io.BytesIO(raw)) as im:
+            im = im.convert("RGB")
+            im.thumbnail((1280, 1280))
+            out_path = os.path.join("assets", "custom_samples", f"sample_{slot}.jpg")
+            im.save(out_path, format="JPEG", quality=92)
+        labels = {"real": "Sample Real Photo", "ai": "Sample AI Image", "edited": "Sample Edited Receipt"}
+        self.sample_status_msg = f"Updated {labels.get(slot, slot)} successfully!"
+
+    def reset_custom_sample(self, slot: str):
+        if not self.is_authenticated:
+            return
+        import os
+        p = os.path.join("assets", "custom_samples", f"sample_{slot}.jpg")
+        if os.path.exists(p):
+            os.remove(p)
+        labels = {"real": "Sample Real Photo", "ai": "Sample AI Image", "edited": "Sample Edited Receipt"}
+        self.sample_status_msg = f"Reset {labels.get(slot, slot)} to built-in generator."
+
     """State managing privileged /admin controls, thresholds, banners, and reviews."""
 
     is_authenticated: bool = False

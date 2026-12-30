@@ -8,6 +8,18 @@ from PIL import Image, ImageDraw, PngImagePlugin
 
 def generate_sample_evidence(sample_type: str) -> Tuple[bytes, str]:
     """Build deterministic demo imagery in RAM so first-time visitors can test immediately."""
+    import os as _os
+    custom_dir = _os.path.join("assets", "custom_samples")
+    custom_map = {
+        "real": (_os.path.join(custom_dir, "sample_real.jpg"), "Custom_Sample_Real_Photo.jpg"),
+        "ai": (_os.path.join(custom_dir, "sample_ai.jpg"), "Custom_Sample_AI_Generated.jpg"),
+        "edited": (_os.path.join(custom_dir, "sample_edited.jpg"), "Custom_Sample_Edited_Evidence.jpg"),
+        "screenshot": (_os.path.join(custom_dir, "sample_edited.jpg"), "Custom_Sample_Edited_Evidence.jpg"),
+    }
+    if sample_type in custom_map and _os.path.isfile(custom_map[sample_type][0]):
+        with open(custom_map[sample_type][0], "rb") as _cf:
+            return _cf.read(), custom_map[sample_type][1]
+
     if sample_type == "real":
         rng = np.random.default_rng(42)
         # Natural camera-like gradient + realistic CMOS sensor noise grain
