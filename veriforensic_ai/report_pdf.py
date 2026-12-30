@@ -112,9 +112,9 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
 
     pw, ph = 82 * mm, 55 * mm
     p_tbl = Table([
-        [_scaled_image(report.original_web_path, pw, ph), _scaled_image(report.gradcam_web_path, pw, ph)],
+        [_scaled_image(_resolve_pdf_image_source(report.original_web_path), pw, ph), _scaled_image(_resolve_pdf_image_source(report.gradcam_web_path), pw, ph)],
         [Paragraph("<b>Plate A:</b> Original Source", styles["caption"]), Paragraph("<b>Plate B:</b> Grad-CAM Neural Attention", styles["caption"])],
-        [_scaled_image(report.ela_web_path, pw, ph), _scaled_image(report.fft_web_path, pw, ph)],
+        [_scaled_image(_resolve_pdf_image_source(report.ela_web_path), pw, ph), _scaled_image(_resolve_pdf_image_source(report.fft_web_path), pw, ph)],
         [Paragraph("<b>Plate C:</b> Error Level Analysis (ELA)", styles["caption"]), Paragraph("<b>Plate D:</b> 2D FFT Frequency Spectrum", styles["caption"])],
     ], colWidths=[89 * mm, 89 * mm])
     p_tbl.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("ALIGN", (0, 0), (-1, -1), "CENTER"), ("BACKGROUND", (0, 1), (-1, 1), SURFACE_TINT), ("BACKGROUND", (0, 3), (-1, 3), SURFACE_TINT), ("PADDING", (0, 0), (-1, -1), 5)]))
