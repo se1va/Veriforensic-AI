@@ -119,6 +119,8 @@ def upload_zone() -> rx.Component:
                 width="100%",
             ),
             id=UPLOAD_ID,
+            display="flex",
+            justify_content="center",
             accept={"image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"], "image/webp": [".webp"]},
             max_files=AdminState.max_batch_files_str.to(int),
             disabled=ForensicState.is_analyzing,
