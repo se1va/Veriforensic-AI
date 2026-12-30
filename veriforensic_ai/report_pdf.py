@@ -142,5 +142,35 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
                 story.append(Paragraph(f"&bull; {pt}", styles["body"]))
                 story.append(Spacer(1, 4))
 
+    # Embed Side-by-Side Visual Evidence Images in Court PDF
+    try:
+        from reportlab.platypus import Image as RLImage
+        orig_src = _resolve_pdf_image_source(getattr(report, "original_web_path", ""))
+        heat_src = _resolve_pdf_image_source(getattr(report, "gradcam_web_path", "") or getattr(report, "ela_web_path", ""))
+        if orig_src:
+            story.append(Spacer(1, 10))
+            story.append(Paragraph("<font size=11 color=#1E3A8A><b>Visual Evidence &amp; Forensic Layer Exhibit</b></font>", styles["body"]))
+            story.append(Spacer(1, 6))
+            img_cells = [[
+                RLImage(orig_src, width=220, height=165, kind="proportional"),
+                RLImage(heat_src, width=220, height=165, kind="proportional") if heat_src else Paragraph("Forensic Overlay", styles["body"]),
+            ], [
+                Paragraph("<i>Exhibit A: Original Evidence Baseline</i>", styles["body"]),
+                Paragraph("<i>Exhibit B: Grad-CAM / Tamper Localization Map</i>", styles["body"]),
+            ]]
+            ev_table = Table(img_cells, colWidths=[240, 240])
+            ev_table.setStyle(TableStyle([
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
+                ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#F8FAFC")),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ]))
+            story.append(ev_table)
+    except Exception:
+        pass
+
     doc.build(story)
     return pdf_web_path
