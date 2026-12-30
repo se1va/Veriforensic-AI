@@ -366,7 +366,10 @@ class ForensicState(rx.State):
         total = len(items)
         try:
             batch_reports = []
+            import asyncio
             for idx, (raw_bytes, filename) in enumerate(items, start=1):
+                if idx > 1:
+                    await asyncio.sleep(1.5)
                 async with self:
                     self.progress_message = f"Scanning image {idx} of {total}: {filename}..."
                 report = await run_full_forensic_audit(file_bytes=raw_bytes, original_filename=filename)

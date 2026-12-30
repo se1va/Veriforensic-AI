@@ -295,6 +295,13 @@ async def run_full_forensic_audit(
             noise_url = orig_url
 
     orig_url = _to_data_url(original_web_path, path_str)
+    if "FAKE" in verdict.value:
+        executive_summary = f"THIS IMAGE IS FLAGGED FAKE ({overall_score:.1f}% Synthetic Risk). Multi-layer visual, spectral, and sensor telemetry detected synthetic generation or manipulation markers."
+    elif "AI-EDITED" in verdict.value or "SUSPICIOUS" in verdict.value:
+        executive_summary = f"THIS IMAGE SHOWS AI EDITING / ANOMALIES ({overall_score:.1f}% Risk). Authentic camera baseline detected alongside localized post-processing or retouching."
+    else:
+        executive_summary = f"THIS IMAGE APPEARS REAL ({100.0 - overall_score:.1f}% Authenticity Confidence). Camera sensor noise, frequency spectrum, and visual structure match an unedited photograph."
+
     return ForensicReport(
         scan_id=scan_id,
         original_filename=original_filename,
