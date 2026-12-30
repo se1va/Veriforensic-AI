@@ -3,6 +3,7 @@
 *.pyc
 __pycache__/
 reflex.db
+.states/
 uploaded_files/
 venv/
 .web/
