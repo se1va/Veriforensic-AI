@@ -177,6 +177,18 @@ def upload_zone() -> rx.Component:
             ForensicState.error_message != "",
             rx.callout(ForensicState.error_message, icon="triangle-alert", color_scheme="red", variant="soft", width="100%"),
         ),
+        rx.callout(
+            rx.vstack(
+                rx.text("For Highest Accuracy: Upload clear, original, uncropped images (avoid WhatsApp forwards or screenshots when possible).", font_size="0.8rem", font_weight="700", color="#1E3A8A"),
+                rx.text("Forensic Advisory: While VeriForensic AI combines 3 neural brains, 6 signal layers, and Groq 120B visual verification, no automated detector is 100% infallible—use these findings as high-confidence investigative support alongside human review.", font_size="0.77rem", color="#334155"),
+                spacing="1",
+                align_items="start",
+            ),
+            icon="info",
+            color_scheme="blue",
+            variant="soft",
+            width="100%",
+        ),
         spacing="4",
         width="100%",
     )
