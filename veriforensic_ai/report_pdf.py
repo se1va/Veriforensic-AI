@@ -85,6 +85,8 @@ def _scaled_image(web_path: str, max_w: float, max_h: float):
         ratio = min(max_w / max(ow, 1.0), max_h / max(oh, 1.0))
         img.drawWidth, img.drawHeight = ow * ratio, oh * ratio
         return img
+    if str(web_path).startswith("data:image/"):
+        return Paragraph("Artifact rendered in Exhibit below.", _build_styles()["caption"])
     file_path = SETTINGS.BASE_DIR / "uploaded_files" / str(web_path).lstrip("/")
     if not file_path.exists():
         return Paragraph("Artifact file missing.", _build_styles()["caption"])
