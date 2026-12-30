@@ -44,9 +44,20 @@ def admin_page() -> rx.Component:
                     spacing="4",
                     width="100%",
                 ),
-                system_tuning_card(),
-                password_rotation_card(),
-                rx.box(
+                rx.tabs.root(
+                    rx.tabs.list(
+                        rx.tabs.trigger(rx.hstack(rx.icon(tag="sliders-horizontal", size=15), rx.text("Site & Engine Tuning"), spacing="2", align_items="center"), value="tuning", cursor="pointer"),
+                        rx.tabs.trigger(rx.hstack(rx.icon(tag="images", size=15), rx.text("Sample Images"), spacing="2", align_items="center"), value="samples", cursor="pointer"),
+                        rx.tabs.trigger(rx.hstack(rx.icon(tag="message-square", size=15), rx.text("Reviews & Replies"), spacing="2", align_items="center"), value="reviews", cursor="pointer"),
+                        rx.tabs.trigger(rx.hstack(rx.icon(tag="shield-check", size=15), rx.text("Logs & Security"), spacing="2", align_items="center"), value="security", cursor="pointer"),
+                        wrap="wrap",
+                    ),
+                    rx.tabs.content(
+                        rx.vstack(system_tuning_card(), padding_top="4", width="100%"),
+                        value="tuning",
+                    ),
+                    rx.tabs.content(
+                        rx.vstack(rx.box(
                     rx.vstack(
                         rx.hstack(
                             rx.icon(tag="images", size=20, color="#2563EB"),
@@ -98,8 +109,11 @@ def admin_page() -> rx.Component:
                     background="#FFFFFF",
                     border="1px solid #E2E8F0",
                     width="100%",
-                ),
-                rx.grid(
+                ), padding_top="4", width="100%"),
+                        value="samples",
+                    ),
+                    rx.tabs.content(
+                        rx.vstack(rx.grid(
                     rx.box(
                         rx.vstack(
                             rx.text("Customer Reviews Moderation", font_weight="800", font_size="1.05rem", color="#0F172A"),
@@ -171,6 +185,15 @@ def admin_page() -> rx.Component:
                     ),
                     columns=rx.breakpoints(initial="1", lg="2"),
                     spacing="4",
+                    width="100%",
+                ), padding_top="4", width="100%"),
+                        value="reviews",
+                    ),
+                    rx.tabs.content(
+                        rx.vstack(password_rotation_card(), padding_top="4", width="100%"),
+                        value="security",
+                    ),
+                    default_value="tuning",
                     width="100%",
                 ),
                 width="100%",
