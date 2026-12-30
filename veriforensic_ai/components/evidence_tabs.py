@@ -1,69 +1,53 @@
-"""Light SaaS Interactive Visual Evidence Workbench Component."""
+"""Interactive Side-by-Side Visual Forensic Workbench Component."""
 
 import reflex as rx
 from veriforensic_ai.state import ForensicState
 
 
-def _tab_button(label: str, tab_key: str, icon_tag: str) -> rx.Component:
+def _layer_tab_btn(label: str, tab_key: str, icon_name: str) -> rx.Component:
     is_active = ForensicState.active_evidence_tab == tab_key
     return rx.button(
-        rx.hstack(rx.icon(tag=icon_tag, size=15), rx.text(label, font_size="0.82rem", font_weight="600"), spacing="2", align_items="center"),
-        on_click=lambda: ForensicState.set_evidence_tab(tab_key),
-        variant=rx.cond(is_active, "solid", "soft"),
+        rx.icon(tag=icon_name, size=14),
+        label,
+        on_click=lambda: ForensicState.select_evidence_tab_manual(tab_key),
+        variant=rx.cond(is_active, "solid", "outline"),
         color_scheme=rx.cond(is_active, "blue", "gray"),
         size="2",
         cursor="pointer",
     )
 
 
-def _findings_group(title: str, items_var: rx.Var, badge_color: str) -> rx.Component:
-    return rx.box(
-        rx.vstack(
-            rx.badge(title, color_scheme=badge_color, variant="soft", size="2"),
-            rx.foreach(
-                items_var,
-                lambda item: rx.hstack(
-                    rx.icon(tag="chevron-right", size=14, color="#2563EB"),
-                    rx.text(item, font_size="0.8rem", color="#334155", line_height="1.4"),
-                    spacing="2",
-                    align_items="start",
-                ),
-            ),
-            spacing="2",
-            align_items="start",
-            width="100%",
-        ),
-        padding="4",
-        border_radius="12px",
-        background="#F8FAFC",
-        border="1px solid #E2E8F0",
-        width="100%",
-    )
-
-
 def evidence_tabs() -> rx.Component:
-    """Render the light SaaS side-by-side visual evidence workbench."""
+    """Render side-by-side original vs active forensic overlay with auto-cycling tabs."""
     return rx.box(
         rx.vstack(
             rx.flex(
                 rx.vstack(
-                    rx.text("Visual Forensic Workbench", font_size="1.08rem", font_weight="800", color="#0F172A"),
-                    rx.text("Compare original pixel structure against neural attention, compression, spectral, and noise layers", font_size="0.82rem", color="#64748B"),
-                    spacing="0",
+                    rx.text("Visual Forensic Workbench", font_size="1.15rem", font_weight="800", color="#0F172A"),
+                    rx.text("Starts with Original baseline, then automatically cycles through all 4 forensic signal layers.", font_size="0.82rem", color="#64748B"),
+                    spacing="1",
                     align_items="start",
                 ),
+                rx.spacer(),
                 rx.hstack(
-                    _tab_button("Marked Zones", "marked", "scan"),
-                    _tab_button("Grad-CAM AI", "gradcam", "flame"),
-                    _tab_button("ELA Tamper", "ela", "layers"),
-                    _tab_button("FFT Spectrum", "fft", "activity"),
-                    _tab_button("Noise Map", "noise", "sparkles"),
-                    _tab_button("Original", "original", "image"),
+                    _layer_tab_btn("Original", "original", "image"),
+                    _layer_tab_btn("Grad-CAM AI", "gradcam", "flame"),
+                    _layer_tab_btn("ELA Tamper", "ela", "layers"),
+                    _layer_tab_btn("FFT Spectrum", "fft", "activity"),
+                    _layer_tab_btn("Noise Map", "noise", "sparkles"),
+                    rx.button(
+                        rx.icon(tag=rx.cond(ForensicState.auto_cycle_tabs, "pause", "play"), size=14),
+                        rx.cond(ForensicState.auto_cycle_tabs, "Auto", "Paused"),
+                        on_click=ForensicState.toggle_auto_cycle_tabs,
+                        variant="soft",
+                        color_scheme=rx.cond(ForensicState.auto_cycle_tabs, "green", "gray"),
+                        size="2",
+                        cursor="pointer",
+                    ),
                     wrap="wrap",
                     spacing="2",
                 ),
-                direction=rx.breakpoints(initial="column", lg="row"),
-                justify="between",
+                direction=rx.breakpoints(initial="column", md="row"),
                 align="center",
                 gap="3",
                 width="100%",
@@ -72,54 +56,45 @@ def evidence_tabs() -> rx.Component:
                 rx.box(
                     rx.vstack(
                         rx.badge("REFERENCE SOURCE", color_scheme="gray", variant="soft"),
-                        rx.center(
-                            rx.image(src=ForensicState.original_web_path, max_height="370px", width="auto", object_fit="contain", border_radius="10px"),
+                        rx.image(
+                            src=ForensicState.original_web_path,
                             width="100%",
-                            min_height="310px",
+                            max_height="430px",
+                            object_fit="contain",
+                            border_radius="10px",
                             background="#F1F5F9",
-                            border_radius="12px",
-                            padding="2",
                         ),
                         rx.text("Unmodified evidence baseline for visual cross-referencing.", font_size="0.78rem", color="#64748B"),
                         spacing="2",
                         align_items="start",
                     ),
                     padding="4",
-                    border_radius="14px",
+                    border_radius="12px",
                     background="#F8FAFC",
                     border="1px solid #E2E8F0",
                 ),
                 rx.box(
                     rx.vstack(
                         rx.badge("ACTIVE FORENSIC LAYER", color_scheme="blue", variant="soft"),
-                        rx.center(
-                            rx.image(src=ForensicState.active_evidence_image, max_height="370px", width="auto", object_fit="contain", border_radius="10px"),
+                        rx.image(
+                            src=ForensicState.active_evidence_image,
                             width="100%",
-                            min_height="310px",
+                            max_height="430px",
+                            object_fit="contain",
+                            border_radius="10px",
                             background="#F1F5F9",
-                            border_radius="12px",
-                            padding="2",
                         ),
-                        rx.text(ForensicState.active_evidence_caption, font_size="0.78rem", font_weight="500", color="#1D4ED8"),
+                        rx.text(ForensicState.active_evidence_caption, font_size="0.78rem", color="#2563EB", font_weight="600"),
                         spacing="2",
                         align_items="start",
                     ),
                     padding="4",
-                    border_radius="14px",
-                    background="#EFF6FF",
+                    border_radius="12px",
+                    background="#F8FAFC",
                     border="1px solid #BFDBFE",
                 ),
                 columns=rx.breakpoints(initial="1", md="2"),
                 spacing="4",
-                width="100%",
-            ),
-            rx.grid(
-                _findings_group("ViT Neural Findings", ForensicState.ai_findings, "blue"),
-                _findings_group("Grad-CAM Explainability", ForensicState.gradcam_findings, "indigo"),
-                _findings_group("ELA Compression Audit", ForensicState.ela_findings, "amber"),
-                _findings_group("FFT & Sensor Noise", ForensicState.fft_findings, "purple"),
-                columns=rx.breakpoints(initial="1", md="2"),
-                spacing="3",
                 width="100%",
             ),
             spacing="4",

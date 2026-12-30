@@ -55,7 +55,6 @@ def _build_styles() -> dict:
 
 def _base64_to_tmp_path(web_path: str) -> str:
     import base64, hashlib, tempfile
-    web_path = _base64_to_tmp_path(web_path)
     if web_path and os.path.isfile(str(web_path)):
         img = RLImage(str(web_path))
         ow, oh = float(img.imageWidth), float(img.imageHeight)
@@ -126,7 +125,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     v_hex = v_col.hexval().replace("0x", "#")
     v_tbl = Table([
         [Paragraph(f"<font size='8' color='#475569'><b>CLASSIFICATION</b></font><br/><font size='13' color='{v_hex}'><b>{report.verdict.value}</b></font>", styles["body"]), Paragraph(f"<font size='8' color='#475569'><b>RISK SCORE</b></font><br/><font size='15' color='{v_hex}'><b>{report.overall_fake_score:.1f}%</b></font>", ParagraphStyle("VR", parent=styles["body"], alignment=TA_RIGHT))],
-        [Paragraph(f"<b>Summary:</b> {report.executive_summary}", styles["body"]), ""],
+        [Paragraph(f"<b>Summary:</b> {_clean_pdf_text(report.executive_summary)}", styles["body"]), ""],
     ], colWidths=[118 * mm, 60 * mm])
     v_tbl.setStyle(TableStyle([("SPAN", (0, 1), (1, 1)), ("BACKGROUND", (0, 0), (-1, -1), SURFACE_TINT), ("BOX", (0, 0), (-1, -1), 1.0, v_col), ("PADDING", (0, 0), (-1, -1), 7)]))
     story.append(v_tbl)

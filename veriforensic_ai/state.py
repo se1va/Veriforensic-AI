@@ -43,7 +43,8 @@ class ForensicState(rx.State):
     gate_reviewer_comment: str = ""
     gate_error: str = ""
     pending_upload_key: str = ""
-    active_evidence_tab: str = "marked"
+    active_evidence_tab: str = "original"
+    auto_cycle_tabs: bool = True
     search_query: str = ""
 
     scan_id: str = ""
@@ -154,6 +155,29 @@ class ForensicState(rx.State):
 
     def set_search_query(self, val: str) -> None:
         self.search_query = val
+
+
+    def select_evidence_tab_manual(self, tab_key: str) -> None:
+        self.active_evidence_tab = tab_key
+        self.auto_cycle_tabs = False
+
+    def toggle_auto_cycle_tabs(self):
+        self.auto_cycle_tabs = not self.auto_cycle_tabs
+        if self.auto_cycle_tabs:
+            return ForensicState.auto_cycle_evidence_loop
+
+    @rx.event(background=True)
+    async def auto_cycle_evidence_loop(self) -> None:
+        import asyncio
+        seq = ["original", "gradcam", "ela", "fft", "noise"]
+        while True:
+            await asyncio.sleep(2.8)
+            async with self:
+                if not self.has_report or not self.auto_cycle_tabs:
+                    break
+                cur = self.active_evidence_tab if self.active_evidence_tab in seq else "original"
+                nxt = seq[(seq.index(cur) + 1) % len(seq)]
+                self.active_evidence_tab = nxt
 
     def set_evidence_tab(self, tab_key: str) -> None:
         self.active_evidence_tab = tab_key
@@ -359,6 +383,9 @@ class ForensicState(rx.State):
                 self.pdf_report_web_path = batch_pdf_url
             async with self:
                 self.is_analyzing, self.progress_message = False, ""
+                self.active_evidence_tab = "original"
+                self.auto_cycle_tabs = True
+            yield ForensicState.auto_cycle_evidence_loop
         except Exception as exc:
             async with self:
                 self.is_analyzing, self.progress_message, self.error_message = False, "", f"Forensic pipeline error: {str(exc)}"
