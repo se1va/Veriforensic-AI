@@ -1,6 +1,7 @@
 """Light SaaS Forensic Image Upload Dropzone Component."""
 
 import reflex as rx
+from veriforensic_ai.admin_state import AdminState
 from veriforensic_ai.state import ForensicState
 
 UPLOAD_ID = "forensic_image_dropzone"
@@ -119,7 +120,7 @@ def upload_zone() -> rx.Component:
             ),
             id=UPLOAD_ID,
             accept={"image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"], "image/webp": [".webp"]},
-            max_files=10,
+            max_files=AdminState.max_batch_files_str.to(int),
             disabled=ForensicState.is_analyzing,
             on_drop=ForensicState.handle_image_upload(rx.upload_files(upload_id=UPLOAD_ID)),
             border="2px dashed #93C5FD",
@@ -129,6 +130,28 @@ def upload_zone() -> rx.Component:
             box_shadow="0 4px 20px rgba(15, 23, 42, 0.04)",
             cursor="pointer",
             width="100%",
+        ),
+        rx.cond(
+            rx.selected_files(UPLOAD_ID).length() > 0,
+            rx.hstack(
+                rx.icon(tag="file-check", size=18, color="#2563EB"),
+                rx.text("Ready to analyze selected file(s)", font_size="0.85rem", font_weight="700", color="#0F172A"),
+                rx.spacer(),
+                rx.button(
+                    rx.icon(tag="scan-search", size=16),
+                    "Start Forensic Scan Now",
+                    on_click=ForensicState.handle_image_upload(rx.upload_files(upload_id=UPLOAD_ID)),
+                    color_scheme="blue",
+                    size="2",
+                    cursor="pointer",
+                ),
+                padding="3",
+                border_radius="12px",
+                background="#EFF6FF",
+                border="1px solid #93C5FD",
+                width="100%",
+                align_items="center",
+            ),
         ),
         rx.hstack(
             rx.text("No image handy? Try instant sample evidence:", font_size="0.8rem", font_weight="600", color="#475569"),

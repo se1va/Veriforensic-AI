@@ -30,7 +30,7 @@ def review_section() -> rx.Component:
                 rx.box(
                     rx.vstack(
                         rx.text("Leave a Review", font_size="1.0rem", font_weight="700", color="#0F172A"),
-                        rx.input(placeholder="Your Name or Organization", value=AdminState.reviewer_name, on_change=AdminState.set_reviewer_name, width="100%"),
+                        rx.input(placeholder="Your Name or Organization", value=AdminState.reviewer_name, on_change=AdminState.set_reviewer_name, on_key_down=lambda k: rx.cond(k == "Enter", AdminState.submit_public_review(), rx.noop()), width="100%"),
                         rx.hstack(
                             rx.text("Your Rating:", font_size="0.84rem", font_weight="600", color="#475569"),
                             _star_picker_button(1),
@@ -68,6 +68,28 @@ def review_section() -> rx.Component:
                                             width="100%",
                                         ),
                                         rx.text(r["comment"], font_size="0.82rem", color="#334155"),
+                                        rx.cond(
+                                            r["admin_reply"] != "",
+                                            rx.box(
+                                                rx.vstack(
+                                                    rx.hstack(
+                                                        rx.icon(tag="shield-check", size=14, color="#2563EB"),
+                                                        rx.text("Verified Admin Response", font_size="0.74rem", font_weight="700", color="#1D4ED8"),
+                                                        spacing="1",
+                                                        align_items="center",
+                                                    ),
+                                                    rx.text(r["admin_reply"], font_size="0.8rem", color="#1E3A8A"),
+                                                    spacing="1",
+                                                    align_items="start",
+                                                ),
+                                                padding="2.5",
+                                                border_radius="8px",
+                                                background="#EFF6FF",
+                                                border="1px solid #BFDBFE",
+                                                width="100%",
+                                                margin_top="1",
+                                            ),
+                                        ),
                                         rx.text(r["timestamp"], font_size="0.7rem", color="#94A3B8"),
                                         spacing="1",
                                         align_items="start",

@@ -33,7 +33,7 @@ def system_tuning_card() -> rx.Component:
             rx.hstack(
                 rx.text("Max MB:", font_size="0.82rem", font_weight="600", color="#334155"),
                 rx.select(["10", "20", "30", "50"], value=AdminState.max_upload_mb_str, on_change=AdminState.set_max_upload_mb_str),
-                rx.text("Rate/min:", font_size="0.82rem", font_weight="600", color="#334155"),
+                rx.text("Max Files/Batch:", font_size="0.82rem", font_weight="600", color="#334155"), rx.select(["1", "3", "5", "10", "15", "20"], value=AdminState.max_batch_files_str, on_change=AdminState.set_max_batch_files_str, size="2"), rx.text("Rate/min:", font_size="0.82rem", font_weight="600", color="#334155"),
                 rx.select(["3", "8", "15", "30"], value=AdminState.rate_limit_str, on_change=AdminState.set_rate_limit_str),
                 rx.text("Fake Threshold %:", font_size="0.82rem", font_weight="600", color="#334155"),
                 rx.select(["45", "50", "55", "60", "65"], value=AdminState.fake_threshold_str, on_change=AdminState.set_fake_threshold_str),

@@ -50,6 +50,12 @@ class ForensicScanRecord(SQLModel, table=True):
 def init_database() -> None:
     """Create all database tables idempotently if they do not exist."""
     SQLModel.metadata.create_all(engine)
+    try:
+        with engine.connect() as _conn:
+            _conn.exec_driver_sql("ALTER TABLE customer_reviews ADD COLUMN admin_reply VARCHAR DEFAULT ''")
+            _conn.commit()
+    except Exception:
+        pass
 
 class ForensicRepository:
     """Data access layer encapsulating all database queries for forensic scans."""
@@ -150,6 +156,7 @@ class CustomerReviewRecord(SQLModel, table=True):
     rating: int = Field(default=5)
     comment: str
     created_at_utc: str
+    admin_reply: str = Field(default="")
 
 class AdminRepository:
     """Privileged data operations for the Admin Control Center."""
@@ -166,6 +173,16 @@ class AdminRepository:
         init_database()
         with Session(engine) as session:
             return list(session.exec(select(CustomerReviewRecord).order_by(CustomerReviewRecord.id.desc()).limit(limit)).all())
+
+    @staticmethod
+    def reply_review(review_id: int, reply_text: str) -> None:
+        init_database()
+        with Session(engine) as session:
+            rec = session.exec(select(CustomerReviewRecord).where(CustomerReviewRecord.id == review_id)).first()
+            if rec:
+                rec.admin_reply = reply_text
+                session.add(rec)
+                session.commit()
 
     @staticmethod
     def delete_review(review_id: int) -> None:

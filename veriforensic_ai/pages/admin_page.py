@@ -103,7 +103,52 @@ def admin_page() -> rx.Component:
                     rx.box(
                         rx.vstack(
                             rx.text("Customer Reviews Moderation", font_weight="800", font_size="1.05rem", color="#0F172A"),
-                            rx.foreach(AdminState.reviews_list, lambda r: rx.hstack(rx.vstack(rx.text(f"{r['name']} ({r['stars']})", font_weight="700", font_size="0.85rem", color="#0F172A"), rx.text(r["comment"], font_size="0.8rem", color="#475569"), spacing="0", align_items="start", flex="1"), rx.button("Delete", on_click=lambda: AdminState.delete_customer_review(r["id"]), color_scheme="red", variant="soft", size="1"), padding="3", border_radius="10px", background="#F8FAFC", border="1px solid #E2E8F0", width="100%", align_items="center")),
+                            rx.foreach(
+                                AdminState.reviews_list,
+                                lambda r: rx.vstack(
+                                    rx.hstack(
+                                        rx.vstack(
+                                            rx.text(f"{r['name']} ({r['stars']})", font_weight="700", font_size="0.85rem", color="#0F172A"),
+                                            rx.text(r["comment"], font_size="0.8rem", color="#475569"),
+                                            spacing="0",
+                                            align_items="start",
+                                            flex="1",
+                                        ),
+                                        rx.button("Delete", on_click=lambda: AdminState.delete_customer_review(r["id"]), color_scheme="red", variant="soft", size="1", cursor="pointer"),
+                                        width="100%",
+                                        align_items="center",
+                                    ),
+                                    rx.cond(
+                                        r["admin_reply"] != "",
+                                        rx.box(
+                                            rx.text(f"Admin Reply: {r['admin_reply']}", font_size="0.78rem", color="#1E3A8A", font_weight="600"),
+                                            padding="2",
+                                            border_radius="8px",
+                                            background="#EFF6FF",
+                                            border="1px solid #BFDBFE",
+                                            width="100%",
+                                        ),
+                                    ),
+                                    rx.hstack(
+                                        rx.input(
+                                            placeholder="Write an official Admin reply...",
+                                            value=AdminState.reply_inputs.get(r["id"], ""),
+                                            on_change=lambda val: AdminState.set_reply_input(r["id"], val), on_key_down=lambda k: rx.cond(k == "Enter", AdminState.submit_review_reply(r["id"]), rx.noop()),
+                                            size="1",
+                                            flex="1",
+                                        ),
+                                        rx.button("Reply", on_click=lambda: AdminState.submit_review_reply(r["id"]), color_scheme="blue", size="1", cursor="pointer"),
+                                        width="100%",
+                                        spacing="2",
+                                    ),
+                                    spacing="2",
+                                    padding="3",
+                                    border_radius="10px",
+                                    background="#F8FAFC",
+                                    border="1px solid #E2E8F0",
+                                    width="100%",
+                                ),
+                            ),
                             spacing="3",
                             width="100%",
                         ),
@@ -142,7 +187,7 @@ def admin_page() -> rx.Component:
                         rx.text("Restricted administrative console. Brute-force attempts are locked out automatically.", font_size="0.82rem", color="#64748B", text_align="center"),
                         rx.input(placeholder="Admin Username", value=AdminState.username_input, on_change=AdminState.set_username_input, width="100%"),
                         rx.hstack(
-                            rx.input(type=rx.cond(AdminState.show_login_pass, "text", "password"), placeholder="Admin Password", value=AdminState.password_input, on_change=AdminState.set_password_input, width="100%"),
+                            rx.input(type=rx.cond(AdminState.show_login_pass, "text", "password"), placeholder="Admin Password", value=AdminState.password_input, on_change=AdminState.set_password_input, on_key_down=lambda k: rx.cond(k == "Enter", AdminState.login_admin(), rx.noop()), width="100%"),
                             rx.button(rx.icon(tag=rx.cond(AdminState.show_login_pass, "eye-off", "eye"), size=16), on_click=AdminState.toggle_show_login_pass, variant="soft", color_scheme="gray", cursor="pointer"),
                             width="100%",
                             spacing="2",

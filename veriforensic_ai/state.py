@@ -301,6 +301,10 @@ class ForensicState(rx.State):
         if not allowed:
             self.error_message = rate_msg
             return
+        max_batch = int(SITE_CONTROL.get("max_batch_files", 10))
+        if len(files) > max_batch:
+            self.error_message = f"Batch limit exceeded: Admin allows up to {max_batch} image(s) per upload."
+            return
         batch_items = []
         for upload_file in files:
             filename = sanitize_filename(upload_file.filename or "evidence_image.jpg")

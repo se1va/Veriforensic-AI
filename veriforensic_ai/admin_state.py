@@ -26,6 +26,7 @@ SITE_CONTROL: Dict[str, Any] = {
     "review_gate_enabled": True,
     "announcement_banner": "",
     "max_upload_mb": 30,
+    "max_batch_files": 10,
     "rate_limit_per_min": 8,
     "fake_threshold_pct": 55,
 }
@@ -79,6 +80,7 @@ class AdminState(rx.State):
     announcement_input: str = ""
     active_announcement: str = ""
     max_upload_mb_str: str = "30"
+    max_batch_files_str: str = "10"
     rate_limit_str: str = "8"
     fake_threshold_str: str = "55"
 
@@ -93,6 +95,7 @@ class AdminState(rx.State):
     review_status: str = ""
 
     reviews_list: List[Dict[str, str]] = []
+    reply_inputs: Dict[str, str] = {}
     admin_scans_list: List[Dict[str, str]] = []
 
     def set_username_input(self, val: str) -> None: self.username_input = val
@@ -104,6 +107,7 @@ class AdminState(rx.State):
     def set_confirm_pass_input(self, val: str) -> None: self.confirm_pass_input = val
     def set_announcement_input(self, val: str) -> None: self.announcement_input = val
     def set_max_upload_mb_str(self, val: str) -> None: self.max_upload_mb_str = val
+    def set_max_batch_files_str(self, val: str) -> None: self.max_batch_files_str = val
     def set_rate_limit_str(self, val: str) -> None: self.rate_limit_str = val
     def set_fake_threshold_str(self, val: str) -> None: self.fake_threshold_str = val
     def set_reviewer_name(self, val: str) -> None: self.reviewer_name = val
@@ -160,6 +164,7 @@ class AdminState(rx.State):
     def apply_system_tuning(self) -> None:
         if not self.is_authenticated: return
         SITE_CONTROL["max_upload_mb"] = int(self.max_upload_mb_str)
+        SITE_CONTROL["max_batch_files"] = int(self.max_batch_files_str)
         SITE_CONTROL["rate_limit_per_min"] = int(self.rate_limit_str)
         SITE_CONTROL["fake_threshold_pct"] = int(self.fake_threshold_str)
         self.admin_notice = f"Applied: {self.max_upload_mb_str}MB | {self.rate_limit_str}/min | Threshold {self.fake_threshold_str}%."
@@ -202,6 +207,23 @@ class AdminState(rx.State):
         self.current_pass_input, self.new_pass_input, self.confirm_pass_input = "", "", ""
         self.pass_change_msg = "Password updated!"
 
+    def set_reply_input(self, review_id: str, val: str) -> None:
+        updated = dict(self.reply_inputs)
+        updated[review_id] = val
+        self.reply_inputs = updated
+
+    def submit_review_reply(self, review_id: str) -> None:
+        if not self.is_authenticated:
+            return
+        raw_reply = self.reply_inputs.get(review_id, "")
+        clean_reply = sanitize_user_text(raw_reply, max_len=350)
+        AdminRepository.reply_review(int(review_id), clean_reply)
+        updated = dict(self.reply_inputs)
+        updated[review_id] = ""
+        self.reply_inputs = updated
+        self.admin_notice = "Admin reply published!" if clean_reply else "Admin reply cleared."
+        self.refresh_admin_data()
+
     def delete_customer_review(self, review_id: str) -> None:
         if not self.is_authenticated: return
         AdminRepository.delete_review(int(review_id))
@@ -232,9 +254,10 @@ class AdminState(rx.State):
         self.review_gate_enabled = SITE_CONTROL["review_gate_enabled"]
         self.active_announcement = SITE_CONTROL["announcement_banner"]
         self.max_upload_mb_str = str(SITE_CONTROL["max_upload_mb"])
+        self.max_batch_files_str = str(SITE_CONTROL.get("max_batch_files", 10))
         self.rate_limit_str = str(SITE_CONTROL["rate_limit_per_min"])
         self.fake_threshold_str = str(SITE_CONTROL["fake_threshold_pct"])
         m = AdminRepository.get_metrics()
         self.total_scans, self.fake_scans, self.real_scans, self.total_reviews = m["total_scans"], m["fake_scans"], m["real_scans"], m["total_reviews"]
-        self.reviews_list = [{"id": str(r.id), "name": r.reviewer_name, "stars": "★" * r.rating, "comment": r.comment, "timestamp": r.created_at_utc} for r in AdminRepository.get_all_reviews(limit=25)]
+        self.reviews_list = [{"id": str(r.id), "name": r.reviewer_name, "stars": "★" * r.rating, "comment": r.comment, "timestamp": r.created_at_utc, "admin_reply": getattr(r, "admin_reply", "") or ""} for r in AdminRepository.get_all_reviews(limit=25)]
         self.admin_scans_list = [{"scan_id": s.scan_id, "filename": s.original_filename, "verdict": s.verdict, "score": f"{s.overall_fake_score:.1f}%", "timestamp": s.created_at_utc} for s in ForensicRepository.get_recent_scans(limit=25)]
