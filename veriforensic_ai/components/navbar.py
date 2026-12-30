@@ -91,7 +91,7 @@ def navbar() -> rx.Component:
                 _nav_link("Lab", "/lab", "scan-search"),
                 _nav_link("Verify", "/verify", "badge-check"),
                 _nav_link("Archive", "/history", "database"),
-                display=rx.breakpoints(initial="flex", md="none"),
+                display={"base": "flex", "md": "none"},
                 wrap="wrap",
                 justify="center",
                 spacing="1",

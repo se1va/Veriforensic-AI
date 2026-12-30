@@ -138,11 +138,12 @@ class AdminState(rx.State):
 
     def toggle_uploads_lockdown(self) -> None:
         if not self.is_authenticated: return
-        SITE_CONTROL["uploads_enabled"] = not SITE_CONTROL["uploads_enabled"]
-        if SITE_CONTROL["uploads_enabled"]:
+        target_state = not self.uploads_enabled
+        SITE_CONTROL["uploads_enabled"] = target_state
+        if target_state:
             SITE_CONTROL["groq_paused"] = False
-        self.uploads_enabled = SITE_CONTROL["uploads_enabled"]
-        self.admin_notice = "Uploads ENABLED." if self.uploads_enabled else "Uploads PAUSED."
+        self.uploads_enabled = target_state
+        self.admin_notice = "Uploads ENABLED — Scanning Live." if target_state else "Uploads PAUSED."
 
     def toggle_review_gate(self) -> None:
         if not self.is_authenticated: return
