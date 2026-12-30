@@ -198,20 +198,26 @@ async def run_full_forensic_audit(
     def _to_data_url(web_or_disk_path: str, fallback_disk_path: str) -> str:
         import base64, io
         from PIL import Image
+        fname = os.path.basename(web_or_disk_path) if web_or_disk_path else ""
         candidates = [
+            web_or_disk_path,
             web_or_disk_path.lstrip("/"),
+            f"assets/generated/{fname}" if fname else "",
+            f"uploaded_files/generated/{fname}" if fname else "",
+            f"uploaded_files/forensic_runs/{fname}" if fname else "",
+            f"assets/forensic_runs/{fname}" if fname else "",
             f"assets/{web_or_disk_path.lstrip("/")}",
             f"uploaded_files/{web_or_disk_path.lstrip("/")}",
             fallback_disk_path,
         ]
         for cand in candidates:
-            if cand and os.path.exists(cand):
+            if cand and os.path.isfile(cand):
                 try:
                     with Image.open(cand) as im:
                         im = im.convert("RGB")
                         im.thumbnail((960, 960))
                         buf = io.BytesIO()
-                        im.save(buf, format="JPEG", quality=84)
+                        im.save(buf, format="JPEG", quality=85)
                         return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
                 except Exception:
                     continue
@@ -229,10 +235,10 @@ async def run_full_forensic_audit(
         executive_summary=executive_summary,
         total_processing_ms=total_ms,
         original_web_path=orig_url,
-        gradcam_web_path=_to_data_url(gradcam_res.artifact_web_path or "", path_str) if gradcam_res.artifact_web_path else orig_url,
-        ela_web_path=_to_data_url(ela_res.artifact_web_path or "", path_str) if ela_res.artifact_web_path else orig_url,
-        fft_web_path=_to_data_url(fft_res.artifact_web_path or "", path_str) if fft_res.artifact_web_path else orig_url,
-        noise_web_path=_to_data_url(noise_res.artifact_web_path or "", path_str) if noise_res.artifact_web_path else orig_url,
+        gradcam_web_path=_to_data_url(gradcam_res.artifact_web_path or "", orig_url) if gradcam_res.artifact_web_path else orig_url,
+        ela_web_path=_to_data_url(ela_res.artifact_web_path or "", orig_url) if ela_res.artifact_web_path else orig_url,
+        fft_web_path=_to_data_url(fft_res.artifact_web_path or "", orig_url) if fft_res.artifact_web_path else orig_url,
+        noise_web_path=_to_data_url(noise_res.artifact_web_path or "", orig_url) if noise_res.artifact_web_path else orig_url,
         ai_result=ai_res,
         gradcam_result=gradcam_res,
         ela_result=ela_res,

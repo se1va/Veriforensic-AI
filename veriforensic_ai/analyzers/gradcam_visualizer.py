@@ -61,7 +61,7 @@ def generate_gradcam_explanation(
             result = tensor[:, 1:, :].reshape(tensor.size(0), height, width, tensor.size(2))
             return result.transpose(2, 3).transpose(1, 2)
 
-        target_layers = [model.swin.encoder.layers[-1].blocks[-1].layernorm_before]
+        target_layers = [getattr(model, "swinv2", getattr(model, "swin", None)).encoder.layers[-1].blocks[-1].layernorm_before]
         with GradCAM(model=model, target_layers=target_layers, reshape_transform=reshape_transform) as cam:
             grayscale_cam = cam(input_tensor=inputs["pixel_values"])[0, :]
 

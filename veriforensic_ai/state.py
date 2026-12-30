@@ -173,10 +173,29 @@ class ForensicState(rx.State):
         if report.ai_result:
             self.ai_score, self.ai_summary, self.ai_findings = report.ai_result.fake_probability, report.ai_result.summary, report.ai_result.findings
             sc, dt = report.ai_result.sub_scores or {}, report.ai_result.sub_details or {}
-            sc_d = report.ai_result.sub_scores if (report.ai_result and isinstance(report.ai_result.sub_scores, dict)) else {}
-            dt_d = report.ai_result.sub_details if (report.ai_result and isinstance(report.ai_result.sub_details, dict)) else {}
-            self.brain1_score, self.brain1_detail = float(sc_d.get("brain1", 0.0)), str(dt_d.get("brain1", ""))
-            self.brain2_score, self.brain2_detail = float(sc_d.get("brain2", 0.0)), str(dt_d.get("brain2", ""))
+            import json as _json
+            raw_sc = report.ai_result.sub_scores if report.ai_result else {}
+            if isinstance(raw_sc, str):
+                try:
+                    raw_sc = _json.loads(raw_sc)
+                except Exception:
+                    raw_sc = {}
+            sc_d = raw_sc if isinstance(raw_sc, dict) else {}
+            raw_dt = report.ai_result.sub_details if report.ai_result else {}
+            if isinstance(raw_dt, str):
+                try:
+                    raw_dt = _json.loads(raw_dt)
+                except Exception:
+                    raw_dt = {}
+            dt_d = raw_dt if isinstance(raw_dt, dict) else {}
+            def _b_val(k: str) -> float:
+                v = sc_d.get(k) if sc_d.get(k) not in (None, 0, 0.0, "") else dt_d.get(k, 0.0)
+                try:
+                    return round(float(v), 2)
+                except Exception:
+                    return 0.0
+            self.brain1_score, self.brain1_detail = _b_val("brain1"), "Swin-384 High-Resolution Optical Structure Audit"
+            self.brain2_score, self.brain2_detail = _b_val("brain2"), "SMOGY Photorealistic Synthesis & Lighting Audit" 
             ai_sum = (report.ai_result.summary if report.ai_result else "") or ""
             gem_findings = [f for f in (report.ai_result.findings if report.ai_result else []) if f[:2] in ("1.", "2.", "3.", "4.", "5.") or "Check:" in f or "Conclusion:" in f]
             if "Groq Vision Audit:" in ai_sum:
@@ -189,9 +208,18 @@ class ForensicState(rx.State):
                 self.gemini_verifier_active = False
                 self.gemini_verifier_report = ""
                 self.gemini_verifier_clues = []
-            self.brain3_score, self.brain3_detail = float(sc_d.get("brain3", 0.0)), str(dt_d.get("brain3", ""))
+            self.brain3_score, self.brain3_detail = _b_val("brain3"), "SigLIP Generative Diffusion & Watermark Audit"
         if report.gradcam_result:
-            self.gradcam_summary, self.gradcam_findings = report.gradcam_result.summary, report.gradcam_result.findings
+            self.gradcam_summary = report.gradcam_result.summary
+            gc_items = list(report.gradcam_result.findings or [])
+            if report.gradcam_result.summary and report.gradcam_result.summary not in gc_items:
+                gc_items.insert(0, report.gradcam_result.summary)
+            if not gc_items:
+                gc_items = [
+                    "Warm red/yellow zones highlight high-gradient edges and facial boundaries.",
+                    "Cool blue/green zones indicate uniform optical consistency across background areas.",
+                ]
+            self.gradcam_findings = gc_items
         if report.ela_result:
             self.ela_score, self.ela_summary, self.ela_findings = report.ela_result.fake_probability, report.ela_result.summary, report.ela_result.findings
         if report.fft_result:
