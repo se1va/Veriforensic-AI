@@ -121,7 +121,7 @@ def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, float]
             "You are a Digital Forensics Expert writing an easy-to-understand public verification report. "
             f"1) Direct Visual Pixel Inspection Findings: {visual_notes or 'No vision notes'} | Automatic Watermark/Sensor Clues: {json.dumps(pixel_clues)}. "
             f"2) Technical Engine Telemetry: {json.dumps(telem)}. "
-            "IMPORTANT FORENSIC RULE: Do NOT be fooled if Brain 1/2/3 scored low on a photorealistic Gemini/Midjourney portrait! "
+            "IMPORTANT FORENSIC RULES: (A) If exif_watermark <= 18.0 (verified physical camera hardware EXIF like Apple iPhone, Samsung, Pixel, Canon, Sony) and ela_tamper < 22.0 and fft_spectrum < 25.0, this is a GENUINE CAMERA PHOTO with smartphone Smart HDR / Deep Fusion processing — classify as VERIFIED REAL — AUTHENTIC CAMERA PHOTO (risk 5-15%). (B) Only if EXIF hardware is absent/synthetic AND there is a Gemini watermark, synthetic skin/hair/folds, or missing camera grain, classify as VERIFIED FAKE — AI-GENERATED. "
             "If Direct Visual Inspection mentions a Gemini watermark, synthetic skin/hair/folds, OR if sensor_noise >= 85% (missing camera grain), "
             "classify it as VERIFIED FAKE — AI-GENERATED (risk 92-99%). "
             "Write 5 simple, crystal-clear points in plain everyday English (no confusing jargon) so any normal person understands WHY this image is Fake, AI-Edited, or Real. "
@@ -164,7 +164,7 @@ def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, float]
             analyzer_name="AI Visual & Forensic Verifier",
             fake_probability=95.0 if pixel_clues else 50.0,
             confidence=80.0 if pixel_clues else 0.0,
-            summary=f"Verifier notice ({str(exc)[:60]}).",
+            summary=f"Cloud vision verifier quota reached (local 3-Brain & spectral consensus active — status: {str(exc)[:60]}).",
             findings=pixel_clues,
             execution_ms=elapsed_ms,
         )
