@@ -76,26 +76,15 @@ def _base64_to_tmp_path(web_path: str) -> str:
     return web_path
 
 def _scaled_image(web_path: str, max_w: float, max_h: float):
-    import base64, io
     if not web_path:
         return Paragraph("Artifact unavailable.", _build_styles()["caption"])
-    web_path = _base64_to_tmp_path(web_path)
-    if web_path and os.path.isfile(str(web_path)):
-        img = RLImage(str(web_path))
+    resolved = _base64_to_tmp_path(web_path)
+    if resolved and os.path.isfile(str(resolved)):
+        img = RLImage(str(resolved))
         ow, oh = float(img.imageWidth), float(img.imageHeight)
         ratio = min(max_w / max(ow, 1.0), max_h / max(oh, 1.0))
         img.drawWidth, img.drawHeight = ow * ratio, oh * ratio
         return img
-    if False:
-        try:
-            raw = base64.b64decode(web_path.split(";base64,", 1)[1])
-            img = RLImage(io.BytesIO(raw))
-            ow, oh = float(img.imageWidth), float(img.imageHeight)
-            ratio = min(max_w / max(ow, 1.0), max_h / max(oh, 1.0))
-            img.drawWidth, img.drawHeight = ow * ratio, oh * ratio
-            return img
-        except Exception:
-            return Paragraph("Artifact image decode error.", _build_styles()["caption"])
     file_path = SETTINGS.BASE_DIR / "uploaded_files" / str(web_path).lstrip("/")
     if not file_path.exists():
         return Paragraph("Artifact file missing.", _build_styles()["caption"])
@@ -105,12 +94,6 @@ def _scaled_image(web_path: str, max_w: float, max_h: float):
     img.drawWidth, img.drawHeight = ow * ratio, oh * ratio
     return img
 
-
-def _base64_to_tmp_path(src):
-    import base64, io
-    if isinstance(src, str) and src.startswith("data:image/") and ";base64," in src:
-        return io.BytesIO(base64.b64decode(src.split(";base64,", 1)[1]))
-    return src if (isinstance(src, str) and os.path.isfile(src)) else None
 
 def generate_court_pdf_report(report: ForensicReport) -> str:
     pdf_filename = f"VeriForensic_Dossier_{report.scan_id}.pdf"
@@ -237,15 +220,6 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
             story.append(ev_table)
     except Exception:
         pass
-
-    if report.ai_result and report.ai_result.findings:
-        pub_pts = [f for f in report.ai_result.findings if f[:2] in ("1.", "2.", "3.", "4.", "5.") or "Check:" in f or "Conclusion:" in f]
-        if pub_pts:
-            story.append(Spacer(1, 10))
-            story.append(Paragraph("<font size=11 color=#1E3A8A><b>Independent Visual &amp; Plain-English Forensic Explanation</b></font>", styles["body"]))
-            for pt in pub_pts[:5]:
-                story.append(Paragraph(f"&bull; {_clean_pdf_text(pt)}", styles["body"]))
-                story.append(Spacer(1, 4))
 
     doc.build(story)
     return pdf_web_path
