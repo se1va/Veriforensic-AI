@@ -301,6 +301,9 @@ class ForensicState(rx.State):
         self.has_report, self.active_evidence_tab = True, "marked"
 
     def run_sample_demo(self, sample_type: str):
+        if not SITE_CONTROL.get("uploads_enabled", True):
+            self.error_message = "Service Temporarily Paused: AI Vision quota reached or maintenance active. Please check back once Admin re-enables the service."
+            return
         if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
             return
@@ -316,6 +319,9 @@ class ForensicState(rx.State):
             self.error_message = "Service Notice: Public image uploads are temporarily paused by the administrator."
             return
         if not files:
+            return
+        if not SITE_CONTROL.get("uploads_enabled", True):
+            self.error_message = "Service Temporarily Paused: AI Vision quota reached or maintenance active. Please check back once Admin re-enables the service."
             return
         if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
@@ -373,6 +379,15 @@ class ForensicState(rx.State):
                 async with self:
                     self.progress_message = f"Scanning image {idx} of {total}: {filename}..."
                 report = await run_full_forensic_audit(file_bytes=raw_bytes, original_filename=filename)
+                if (report.ai_result and report.ai_result.sub_details and report.ai_result.sub_details.get("groq_rate_limited")):
+                    SITE_CONTROL["uploads_enabled"] = False
+                    SITE_CONTROL["groq_paused"] = True
+                    async with self:
+                        self.is_analyzing = False
+                        self.progress_message = ""
+                        self.error_message = "Service Temporarily Paused: Groq AI Vision rate limit reached. Open /admin and click Enable Uploads to resume service."
+                    return
+
                 generate_court_pdf_report(report)
                 cleanup_expired_artifacts(max_age_hours=24)
                 ForensicRepository.save_report(report)

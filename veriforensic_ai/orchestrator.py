@@ -295,12 +295,22 @@ async def run_full_forensic_audit(
             noise_url = orig_url
 
     orig_url = _to_data_url(original_web_path, path_str)
+    if "FAKE" in verdict.value and ela_res.fake_probability < 15.0 and fft_res.fake_probability < 20.0 and noise_res.fake_probability < 55.0:
+        verdict = VerdictCategory.MANIPULATED if hasattr(VerdictCategory, "MANIPULATED") else verdict
+        overall_score = min(overall_score, 68.0)
+
     if "FAKE" in verdict.value:
         executive_summary = f"THIS IMAGE IS FLAGGED FAKE ({overall_score:.1f}% Synthetic Risk). Multi-layer visual, spectral, and sensor telemetry detected synthetic generation or manipulation markers."
-    elif "AI-EDITED" in verdict.value or "SUSPICIOUS" in verdict.value:
-        executive_summary = f"THIS IMAGE SHOWS AI EDITING / ANOMALIES ({overall_score:.1f}% Risk). Authentic camera baseline detected alongside localized post-processing or retouching."
+    elif "AI-EDITED" in verdict.value or "MANIPULATED" in verdict.value or "SUSPICIOUS" in verdict.value:
+        executive_summary = f"THIS IMAGE SHOWS AI EDITING / TOUCHUPS ({overall_score:.1f}% Risk). Authentic camera baseline detected alongside localized post-processing or smartphone AI enhancement."
     else:
         executive_summary = f"THIS IMAGE APPEARS REAL ({100.0 - overall_score:.1f}% Authenticity Confidence). Camera sensor noise, frequency spectrum, and visual structure match an unedited photograph."
+
+    groq_text_blob = (ai_res.summary or "") + " " + " ".join(ai_res.findings or [])
+    if "429" in groq_text_blob or "rate limit" in groq_text_blob.lower() or "cooling down" in groq_text_blob.lower():
+        if ai_res.sub_details is None:
+            ai_res.sub_details = {}
+        ai_res.sub_details["groq_rate_limited"] = True
 
     return ForensicReport(
         scan_id=scan_id,
