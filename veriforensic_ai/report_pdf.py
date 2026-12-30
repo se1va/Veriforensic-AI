@@ -112,6 +112,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     hdr.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), BLUE_TINT), ("BOX", (0, 0), (-1, -1), 0.8, COBALT_ACCENT), ("PADDING", (0, 0), (-1, -1), 8)]))
     story.extend([hdr, Spacer(1, 8), Paragraph("CERTIFICATE OF DIGITAL IMAGE FORENSIC EXAMINATION", styles["doc_title"]), Paragraph("Multi-modal forensic examination combining Vision Transformer neural detection, Grad-CAM saliency, ELA compression, 2D FFT spectral analysis, sensor noise, and EXIF provenance.", styles["doc_subtitle"])])
 
+    story.append(Spacer(1, 16))
     story.append(Paragraph("1. EVIDENCE IDENTIFICATION &amp; CHAIN-OF-CUSTODY", styles["section_header"]))
     dims = report.metadata_details.image_dimensions if report.metadata_details else "N/A"
     c_tbl = Table([
@@ -120,9 +121,10 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
         ["File Size & Dimensions", f"{report.file_size_kb} KB  |  {dims}"],
         ["Processing Latency", f"{report.total_processing_ms} ms (6 Parallel Engines)"],
     ], colWidths=[48 * mm, 130 * mm])
-    c_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, -1), SURFACE_TINT), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"), ("FONTSIZE", (0, 0), (-1, -1), 8.8), ("PADDING", (0, 0), (-1, -1), 4)]))
+    c_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, -1), SURFACE_TINT), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"), ("FONTSIZE", (0, 0), (-1, -1), 8.8), ("PADDING", (0, 0), (-1, -1), 5.5)]))
     story.append(c_tbl)
 
+    story.append(Spacer(1, 16))
     story.append(Paragraph("2. EXECUTIVE FORENSIC DETERMINATION", styles["section_header"]))
     v_col = VERDICT_RED if report.verdict == VerdictCategory.SYNTHETIC else (VERDICT_AMBER if report.verdict == VerdictCategory.SUSPICIOUS else VERDICT_GREEN)
     v_hex = v_col.hexval().replace("0x", "#")
@@ -133,6 +135,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     v_tbl.setStyle(TableStyle([("SPAN", (0, 1), (1, 1)), ("BACKGROUND", (0, 0), (-1, -1), SURFACE_TINT), ("BOX", (0, 0), (-1, -1), 1.0, v_col), ("PADDING", (0, 0), (-1, -1), 7)]))
     story.append(v_tbl)
 
+    story.append(Spacer(1, 16))
     story.append(Paragraph("3. MULTI-LAYER ANALYTICAL BREAKDOWN", styles["section_header"]))
     rows = [["Forensic Module", "Risk", "Conf.", "Technical Determination"]]
     if report.ai_result and report.ai_result.sub_scores:
@@ -145,24 +148,14 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
         if item:
             rows.append([Paragraph(f"<b>{item.analyzer_name}</b>", styles["body"]), f"{item.fake_probability:.1f}%", f"{item.confidence:.0f}%", Paragraph(item.summary, styles["body"])])
     m_tbl = Table(rows, colWidths=[45 * mm, 20 * mm, 20 * mm, 93 * mm])
-    m_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), NAVY_PRIMARY), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, SURFACE_TINT]), ("PADDING", (0, 0), (-1, -1), 4)]))
-    story.extend([m_tbl, PageBreak(), Paragraph("4. VISUAL FORENSIC EVIDENCE PLATES", styles["section_header"])])
-
-    pw, ph = 82 * mm, 55 * mm
-    p_tbl = Table([
-        [_scaled_image(report.original_web_path, pw, ph), _scaled_image(report.gradcam_web_path, pw, ph)],
-        [Paragraph("<b>Plate A:</b> Original Source", styles["caption"]), Paragraph("<b>Plate B:</b> Grad-CAM Neural Attention", styles["caption"])],
-        [_scaled_image(report.ela_web_path, pw, ph), _scaled_image(report.fft_web_path, pw, ph)],
-        [Paragraph("<b>Plate C:</b> Error Level Analysis (ELA)", styles["caption"]), Paragraph("<b>Plate D:</b> 2D FFT Frequency Spectrum", styles["caption"])],
-    ], colWidths=[89 * mm, 89 * mm])
-    p_tbl.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("ALIGN", (0, 0), (-1, -1), "CENTER"), ("BACKGROUND", (0, 1), (-1, 1), SURFACE_TINT), ("BACKGROUND", (0, 3), (-1, 3), SURFACE_TINT), ("PADDING", (0, 0), (-1, -1), 4)]))
-    story.append(p_tbl)
-
-    story.append(Paragraph("5. EXIF METADATA &amp; EVIDENTIARY NOTICE", styles["section_header"]))
+    m_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), NAVY_PRIMARY), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, SURFACE_TINT]), ("PADDING", (0, 0), (-1, -1), 5.5)]))
+    story.append(m_tbl)
+    story.append(Spacer(1, 16))
+    story.append(Paragraph("4. EXIF METADATA &amp; EVIDENTIARY NOTICE", styles["section_header"]))
     md = report.metadata_details
     if md:
         e_tbl = Table([["Camera Make", md.camera_make, "Model", md.camera_model], ["Software", md.software_tag, "Timestamp", md.capture_timestamp]], colWidths=[34 * mm, 55 * mm, 34 * mm, 55 * mm])
-        e_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, -1), SURFACE_TINT), ("BACKGROUND", (2, 0), (2, -1), SURFACE_TINT), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("FONTSIZE", (0, 0), (-1, -1), 8.2), ("PADDING", (0, 0), (-1, -1), 4)]))
+        e_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, -1), SURFACE_TINT), ("BACKGROUND", (2, 0), (2, -1), SURFACE_TINT), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("FONTSIZE", (0, 0), (-1, -1), 8.2), ("PADDING", (0, 0), (-1, -1), 5.5)]))
         story.extend([e_tbl, Spacer(1, 6)])
         for flag in md.detected_flags:
             story.append(Paragraph(f"• {flag}", styles["body"]))
@@ -171,15 +164,18 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     att.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), BLUE_TINT), ("BOX", (0, 0), (-1, -1), 0.6, COBALT_ACCENT), ("PADDING", (0, 0), (-1, -1), 7)]))
     story.extend([Spacer(1, 10), att])
     # Include 5 Plain-English Public Verification Points in Court PDF
+    has_sec5 = False
     if report.ai_result and report.ai_result.findings:
         pub_pts = [f for f in report.ai_result.findings if f[:2] in ("1.", "2.", "3.", "4.", "5.") or "Check:" in f or "Conclusion:" in f]
         if pub_pts:
+            has_sec5 = True
             story.append(Spacer(1, 10))
-            story.append(Paragraph("<font size=11 color=#1E3A8A><b>Independent Visual &amp; Plain-English Forensic Explanation</b></font>", styles["body"]))
+            story.append(Paragraph("<font size=11 color=#1E3A8A><b>5. INDEPENDENT VISUAL &amp; PLAIN-ENGLISH FORENSIC EXPLANATION</b></font>", styles["body"]))
             for pt in pub_pts[:5]:
                 story.append(Paragraph(f"&bull; {_clean_pdf_text(pt)}", styles["body"]))
-                story.append(Spacer(1, 4))
+                story.append(Spacer(1, 9))
 
+    story.append(Spacer(1, 18))
     # Embed Side-by-Side Visual Evidence Images in Court PDF
     try:
         from reportlab.platypus import Image as RLImage
@@ -200,7 +196,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
                 cv2.imwrite(heat_src, overlay)
         if orig_src:
             story.append(Spacer(1, 10))
-            story.append(Paragraph("<font size=11 color=#1E3A8A><b>Visual Evidence &amp; Forensic Layer Exhibit</b></font>", styles["body"]))
+            story.append(Paragraph("<font size=11 color=#1E3A8A><b>6. VISUAL EVIDENCE &amp; FORENSIC LAYER EXHIBIT</b></font>", styles["body"]))
             story.append(Spacer(1, 6))
             img_cells = [[
                 RLImage(orig_src, width=220, height=165, kind="proportional"),

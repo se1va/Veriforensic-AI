@@ -181,6 +181,11 @@ async def run_full_forensic_audit(
         "preliminary_fusion": overall_score,
     }
     groq_res = await asyncio.to_thread(analyze_with_groq_vision, path_str, telem)
+    groq_res_blob = (groq_res.summary or "") + " " + " ".join(groq_res.findings or [])
+    if "429" in groq_res_blob or "rate limit" in groq_res_blob.lower():
+        if ai_res.sub_details is None:
+            ai_res.sub_details = {}
+        ai_res.sub_details["groq_rate_limited"] = True
     if groq_res.confidence > 0:
         if groq_res.fake_probability >= 85.0:
             overall_score = round(max(overall_score, groq_res.fake_probability), 2)
