@@ -68,7 +68,6 @@ def navbar() -> rx.Component:
                     href="/",
                     underline="none",
                 ),
-                rx.spacer(),
                 rx.hstack(
                     _nav_link("Overview", "/", "home"),
                     _nav_link("Forensic Lab", "/lab", "scan-search"),
@@ -76,13 +75,14 @@ def navbar() -> rx.Component:
                     _nav_link("Archive", "/history", "database"),
                     _nav_link("Methodology", "/methodology", "book-open"),
                     display=rx.breakpoints(initial="none", md="flex"),
+                    margin_x="auto",
                     spacing="1",
                 ),
-                rx.spacer(),
                 rx.link(
                     rx.button(rx.icon(tag="upload", size=15), "Scan Image", color_scheme="blue", size="2", cursor="pointer"),
                     href="/lab",
                 ),
+                justify="between",
                 width="100%",
                 align_items="center",
             ),
