@@ -158,6 +158,15 @@ class ForensicState(rx.State):
     def set_evidence_tab(self, tab_key: str) -> None:
         self.active_evidence_tab = tab_key
 
+
+    def download_current_pdf(self):
+        if not self.pdf_report_web_path:
+            return
+        fname = os.path.basename(self.pdf_report_web_path)
+        fpath = SETTINGS.OUTPUT_DIR / fname
+        if fpath.exists():
+            return rx.download(data=fpath.read_bytes(), filename=fname)
+
     def load_history(self) -> None:
         records = ForensicRepository.get_recent_scans(limit=30)
         self.recent_scans = [{"scan_id": r.scan_id, "filename": r.original_filename, "sha256": r.sha256_hash, "verdict": r.verdict, "score": f"{r.overall_fake_score:.1f}%", "timestamp": r.created_at_utc} for r in records]
@@ -173,7 +182,7 @@ class ForensicState(rx.State):
         self.scan_id, self.original_filename, self.sha256_hash = report.scan_id, report.original_filename, report.sha256_hash
         self.file_size_kb, self.created_at_utc, self.verdict_label = report.file_size_kb, report.created_at_utc, report.verdict.value
         self.overall_fake_score, self.executive_summary, self.total_processing_ms = report.overall_fake_score, report.executive_summary, report.total_processing_ms
-        self.pdf_report_web_path = f"{os.getenv("PUBLIC_API_URL", "http://localhost:8000")}/{SETTINGS.UPLOAD_SUBDIR}/VeriForensic_Dossier_{report.scan_id}.pdf"
+        self.pdf_report_web_path = f"/{SETTINGS.UPLOAD_SUBDIR}/VeriForensic_Dossier_{report.scan_id}.pdf"
         self.verdict_tone = "red" if report.verdict == VerdictCategory.SYNTHETIC else ("amber" if report.verdict == VerdictCategory.SUSPICIOUS else "green")
         self.original_web_path, self.marked_web_path = report.original_web_path, (report.marked_web_path or report.original_web_path)
         self.gradcam_web_path, self.ela_web_path, self.fft_web_path, self.noise_web_path = report.gradcam_web_path, report.ela_web_path, report.fft_web_path, report.noise_web_path

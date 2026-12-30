@@ -1,4 +1,7 @@
 :7860 {
+    handle /forensic_runs/* {
+        reverse_proxy localhost:8000
+    }
     handle /_event* {
         reverse_proxy localhost:8000
     }

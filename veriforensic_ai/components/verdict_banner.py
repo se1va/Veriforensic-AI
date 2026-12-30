@@ -60,8 +60,8 @@ def verdict_banner() -> rx.Component:
                             size="2",
                             cursor="pointer",
                         ),
-                        href=ForensicState.pdf_report_web_path,
-                        is_external=True,
+                        on_click=ForensicState.download_current_pdf,
+                        
                     ),
                     spacing="3",
                     align_items="start",

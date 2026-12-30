@@ -115,7 +115,7 @@ def _base64_to_tmp_path(src):
 def generate_court_pdf_report(report: ForensicReport) -> str:
     pdf_filename = f"VeriForensic_Dossier_{report.scan_id}.pdf"
     pdf_full_path = SETTINGS.OUTPUT_DIR / pdf_filename
-    pdf_web_path = f"{os.getenv("PUBLIC_API_URL", "http://localhost:8000")}/{SETTINGS.UPLOAD_SUBDIR}/{pdf_filename}"
+    pdf_web_path = f"/{SETTINGS.UPLOAD_SUBDIR}/{pdf_filename}"
     styles = _build_styles()
     doc = SimpleDocTemplate(str(pdf_full_path), pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=15 * mm, bottomMargin=15 * mm)
     story: List = []
@@ -267,4 +267,4 @@ def generate_batch_court_pdf_report(reports: List[ForensicReport]) -> str:
     with open(batch_full_path, "wb") as out_f:
         writer.write(out_f)
     writer.close()
-    return f"{os.getenv('PUBLIC_API_URL', 'http://localhost:8000')}/{SETTINGS.UPLOAD_SUBDIR}/{batch_filename}"
+    return f"/{SETTINGS.UPLOAD_SUBDIR}/{batch_filename}"
