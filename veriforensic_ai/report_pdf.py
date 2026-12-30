@@ -1,3 +1,4 @@
+from pathlib import Path
 def _clean_pdf_text(val: str) -> str:
     s = str(val or "")
     for ch in ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212"):
