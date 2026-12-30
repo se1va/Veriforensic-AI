@@ -72,7 +72,19 @@ def _configure_backend_api(api: Starlette) -> Starlette:
     return api
 
 app = rx.App(
-    head_components=[rx.el.link(rel="icon", type="image/png", href="/veriforensic_azure_logo.png")],
+    head_components=[rx.el.style("""
+        [style*="align-items: center"], [style*="align-items:center"] {
+            align-items: center !important;
+        }
+        #forensic_image_dropzone, #forensic_image_dropzone > div {
+            width: 100% !important;
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            text-align: center !important;
+        }
+    """), rx.el.link(rel="icon", type="image/png", href="/veriforensic_azure_logo.png")],
     theme=rx.theme(appearance="light", has_background=True, accent_color="blue", gray_color="slate", radius="large"),
     api_transformer=_configure_backend_api,
 )

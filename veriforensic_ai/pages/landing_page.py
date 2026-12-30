@@ -67,7 +67,7 @@ def landing_page() -> rx.Component:
                     padding_top="2",
                 ),
                 spacing="4",
-                align_items="center",
+                align="center", align_items="center",
                 padding_y="10",
                 width="100%",
             ),
