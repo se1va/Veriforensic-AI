@@ -166,6 +166,8 @@ class ForensicState(rx.State):
         self.gate_error = ""
         self.upload_generation += 1
         return rx.clear_selected_files("forensic_image_dropzone")
+        self.upload_generation += 1
+        return rx.clear_selected_files("forensic_image_dropzone")
 
     def set_search_query(self, val: str) -> None:
         self.search_query = val
@@ -333,6 +335,7 @@ class ForensicState(rx.State):
             return
         if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
+            self.upload_generation += 1
             yield rx.clear_selected_files("forensic_image_dropzone")
             return
         allowed, rate_msg = check_rate_limit(self.router.session.client_token or "anonymous")

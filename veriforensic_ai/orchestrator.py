@@ -49,6 +49,9 @@ def _decide(ai, brains, meta, ela, groq, threshold):
     camera = meta <= 18.0
     if high >= 2 and (not camera or (groq or 0.0) >= 85.0):
         return V.SYNTHETIC, round(max(score, 85.0), 1)
+    # Single-brain false positive guard: if fused score < 35%, ELA is clean (< 22%), and Groq confirms REAL (< 30%), trust consensus
+    if score is not None and score < 35.0 and ela < 22.0 and meta < 60.0 and high < 2 and (groq is None or groq < 30.0):
+        return V.AUTHENTIC, round(score, 1)
     if meta >= 60.0 or ela >= SETTINGS.ELA_TAMPER_THRESHOLD or high >= 1 or (score or 0.0) >= threshold:
         return V.SUSPICIOUS, round(min(max(score or 0.0, 45.0), 75.0), 1)
     if score is None:
