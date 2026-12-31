@@ -28,6 +28,10 @@ from veriforensic_ai.security import check_rate_limit, cleanup_expired_artifacts
 
 _STAGED_UPLOADS: Dict[str, Tuple[bytes, str]] = {}
 
+def _row(r) -> Dict[str, str]:
+    return {"scan_id": r.scan_id, "filename": r.original_filename, "sha256": r.sha256_hash, "verdict": r.verdict,
+            "score": f"{r.overall_fake_score:.1f}%", "timestamp": r.created_at_utc}
+
 class ForensicState(rx.State):
     """Central reactive state driving the multi-page VeriForensic AI SaaS platform."""
 
@@ -46,6 +50,9 @@ class ForensicState(rx.State):
     active_evidence_tab: str = "original"
     auto_cycle_tabs: bool = True
     search_query: str = ""
+    _cycle_id: int = 0
+    _my_scans: List[str] = []
+    verified_certificate_matches: List[Dict[str, str]] = []
     verify_query: str = ""
 
     scan_id: str = ""
@@ -115,7 +122,7 @@ class ForensicState(rx.State):
         captions = {
             "marked": "Tamper Localization Overlay: Red bounding boxes mark exact coordinates where manipulation or AI synthesis was detected.",
             "original": "Unmodified reference image normalized for forensic inspection.",
-            "gradcam": "Grad-CAM Attention Overlay: Warm red/yellow regions show pixels that most strongly triggered the AI detector.",
+            "gradcam": "Edge/texture saliency: warm regions have more detail. It does not show what the AI detectors reacted to.",
             "ela": "Error Level Analysis (ELA): Bright neon contours reveal localized JPEG compression mismatches.",
             "fft": "2D FFT Frequency Spectrum: Radial energy distribution; sharp spikes indicate neural upsampling grids.",
             "noise": "Sensor Noise Residual: High-pass micro-grain map testing physical camera sensor consistency.",
@@ -159,14 +166,7 @@ class ForensicState(rx.State):
 
     def set_verify_query(self, val: str) -> None:
         self.verify_query = val
-
-    @rx.var
-    def verified_certificate_matches(self) -> List[Dict[str, str]]:
-        q = self.verify_query.strip().lower()
-        if not q:
-            return []
-        return [i for i in self.recent_scans if q == i["scan_id"].lower() or q == i["sha256"].lower() or (len(q) >= 8 and q in i["sha256"].lower())]
-
+        self.verified_certificate_matches = [_row(r) for r in ForensicRepository.find_exact(val.strip().lower())]
 
     def select_evidence_tab_manual(self, tab_key: str) -> None:
         self.active_evidence_tab = tab_key
@@ -180,11 +180,14 @@ class ForensicState(rx.State):
     @rx.event(background=True)
     async def auto_cycle_evidence_loop(self) -> None:
         import asyncio
+        async with self:
+            self._cycle_id += 1
+            mine = self._cycle_id
         seq = ["original", "gradcam", "ela", "fft", "noise"]
         while True:
             await asyncio.sleep(2.8)
             async with self:
-                if not self.has_report or not self.auto_cycle_tabs:
+                if mine != self._cycle_id or not self.has_report or not self.auto_cycle_tabs:
                     break
                 cur = self.active_evidence_tab if self.active_evidence_tab in seq else "original"
                 nxt = seq[(seq.index(cur) + 1) % len(seq)]
@@ -203,8 +206,7 @@ class ForensicState(rx.State):
             return rx.download(data=fpath.read_bytes(), filename=fname)
 
     def load_history(self) -> None:
-        records = ForensicRepository.get_recent_scans(limit=30)
-        self.recent_scans = [{"scan_id": r.scan_id, "filename": r.original_filename, "sha256": r.sha256_hash, "verdict": r.verdict, "score": f"{r.overall_fake_score:.1f}%", "timestamp": r.created_at_utc} for r in records]
+        self.recent_scans = [_row(r) for r in ForensicRepository.get_by_ids(self._my_scans)]
 
     def load_saved_scan_and_open_lab(self, target_scan_id: str):
         report = ForensicRepository.get_report_by_scan_id(target_scan_id)
@@ -218,7 +220,7 @@ class ForensicState(rx.State):
         self.file_size_kb, self.created_at_utc, self.verdict_label = report.file_size_kb, report.created_at_utc, report.verdict.value
         self.overall_fake_score, self.executive_summary, self.total_processing_ms = report.overall_fake_score, report.executive_summary, report.total_processing_ms
         self.pdf_report_web_path = f"/{SETTINGS.UPLOAD_SUBDIR}/VeriForensic_Dossier_{report.scan_id}.pdf"
-        self.verdict_tone = "red" if report.verdict == VerdictCategory.SYNTHETIC else ("amber" if report.verdict == VerdictCategory.SUSPICIOUS else "green")
+        self.verdict_tone = "red" if report.verdict == VerdictCategory.SYNTHETIC else ("green" if report.verdict == VerdictCategory.AUTHENTIC else "amber")
         self.original_web_path, self.marked_web_path = report.original_web_path, (report.marked_web_path or report.original_web_path)
         self.gradcam_web_path, self.ela_web_path, self.fft_web_path, self.noise_web_path = report.gradcam_web_path, report.ela_web_path, report.fft_web_path, report.noise_web_path
         if report.ai_result:
@@ -253,7 +255,7 @@ class ForensicState(rx.State):
                 parts = ai_sum.split("Groq Vision Audit:", 1)
                 self.gemini_verifier_active = True
                 self.gemini_verifier_report = parts[1].strip()
-                self.gemini_verifier_status = "DOUBLE-VERIFIED BY GROQ VISION"
+                self.gemini_verifier_status = "SECOND OPINION: GROQ VISION"
                 self.gemini_verifier_clues = gem_findings[:5]
             else:
                 self.gemini_verifier_active = False
@@ -275,7 +277,7 @@ class ForensicState(rx.State):
             ela_note = (
                 f"ELA Interpretation ({report.ela_result.fake_probability:.1f}% risk): Localized high-error patches indicate secondary re-compression or edited regions."
                 if report.ela_result.fake_probability >= 55.0 else
-                f"ELA Interpretation ({report.ela_result.fake_probability:.1f}% risk): Uniform compression residual across the frame confirms single-pass camera encoding with no splice seams."
+                f"ELA Interpretation ({report.ela_result.fake_probability:.1f}% risk): Uniform compression residual across the frame no splice boundary was detected, which does not rule out editing."
             )
             if ela_note not in e_list:
                 e_list.append(ela_note)
@@ -297,7 +299,7 @@ class ForensicState(rx.State):
             grain_note = (
                 f"PRNU Sensor Verdict ({report.noise_result.fake_probability:.1f}% anomaly): Natural camera sensor grain is absent or overly smoothed — typical of AI generation or beauty filters."
                 if report.noise_result.fake_probability >= 60.0 else
-                f"PRNU Sensor Verdict ({report.noise_result.fake_probability:.1f}% anomaly): Consistent microscopic CMOS sensor grain verified across all 144 spatial blocks."
+                f"PRNU Sensor Verdict ({report.noise_result.fake_probability:.1f}% anomaly): No strong noise discontinuity detected."
             )
             if grain_note not in n_list:
                 n_list.append(grain_note)
@@ -312,6 +314,8 @@ class ForensicState(rx.State):
         self.has_report, self.active_evidence_tab = True, "original"
 
     def run_sample_demo(self, sample_type: str):
+        if self.is_analyzing:
+            return
         if not SITE_CONTROL.get("uploads_enabled", True):
             self.error_message = "Service Temporarily Paused: AI Vision quota reached or maintenance active. Please check back once Admin re-enables the service."
             return
@@ -329,7 +333,7 @@ class ForensicState(rx.State):
         if SITE_CONTROL.get("maintenance_mode", False) or not SITE_CONTROL.get("uploads_enabled", True):
             self.error_message = "Service Notice: Public image uploads are temporarily paused by the administrator."
             return
-        if not files:
+        if not files or self.is_analyzing:
             return
         if not SITE_CONTROL.get("uploads_enabled", True):
             self.error_message = "Service Temporarily Paused: AI Vision quota reached or maintenance active. Please check back once Admin re-enables the service."
@@ -367,6 +371,7 @@ class ForensicState(rx.State):
         _STAGED_UPLOADS[staging_key] = batch_items
         self.pending_upload_key, self.is_analyzing, self.error_message = staging_key, True, ""
         self.progress_message = f"Queued {len(batch_items)} image(s) for 3-Brain + 6-Layer forensic audit..."
+        yield rx.clear_selected_files("forensic_image_dropzone")
         yield ForensicState.run_background_audit
 
     @rx.event(background=True)
@@ -402,6 +407,7 @@ class ForensicState(rx.State):
                 batch_reports.append(report)
                 async with self:
                     self._apply_report_to_state(report)
+                    self._my_scans = (self._my_scans + [report.scan_id])[-30:]
                     self.load_history()
                     self.completed_scans_count += 1
             batch_pdf_url = generate_batch_court_pdf_report(batch_reports)

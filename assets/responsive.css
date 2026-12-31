@@ -85,3 +85,8 @@ html, body {
     justify-content: center !important;
     text-align: center !important;
 }
+
+/* vf-lock */
+.vf-mobile-nav, .vf-mobile-only { display: none !important; }
+@media (max-width: 991px) { .vf-desktop-nav { display: none !important; } .vf-mobile-nav { display: flex !important; } }
+@media (max-width: 767px) { .vf-desktop-only { display: none !important; } .vf-mobile-only { display: block !important; } }

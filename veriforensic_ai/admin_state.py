@@ -129,6 +129,7 @@ class AdminState(rx.State):
 
     def logout_admin(self) -> None:
         self.is_authenticated, self.password_input = False, ""
+        self.refresh_admin_data()
 
     def toggle_maintenance_mode(self) -> None:
         if not self.is_authenticated: return
@@ -260,7 +261,11 @@ class AdminState(rx.State):
         self.max_batch_files_str = str(SITE_CONTROL.get("max_batch_files", 10))
         self.rate_limit_str = str(SITE_CONTROL["rate_limit_per_min"])
         self.fake_threshold_str = str(SITE_CONTROL["fake_threshold_pct"])
+        reviews = AdminRepository.get_all_reviews(limit=25)
+        self.reviews_list = [{"id": str(r.id), "name": r.reviewer_name, "stars": "★" * r.rating, "comment": r.comment, "timestamp": r.created_at_utc, "admin_reply": r.admin_reply or ""} for r in reviews]
+        if not self.is_authenticated:
+            self.admin_scans_list, self.total_scans, self.fake_scans, self.real_scans, self.total_reviews = [], 0, 0, 0, 0
+            return
         m = AdminRepository.get_metrics()
         self.total_scans, self.fake_scans, self.real_scans, self.total_reviews = m["total_scans"], m["fake_scans"], m["real_scans"], m["total_reviews"]
-        self.reviews_list = [{"id": str(r.id), "name": r.reviewer_name, "stars": "★" * r.rating, "comment": r.comment, "timestamp": r.created_at_utc, "admin_reply": getattr(r, "admin_reply", "") or ""} for r in AdminRepository.get_all_reviews(limit=25)]
         self.admin_scans_list = [{"scan_id": s.scan_id, "filename": s.original_filename, "verdict": s.verdict, "score": f"{s.overall_fake_score:.1f}%", "timestamp": s.created_at_utc} for s in ForensicRepository.get_recent_scans(limit=25)]

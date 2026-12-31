@@ -12,8 +12,8 @@ from PIL import Image, UnidentifiedImageError
 from veriforensic_ai.config import SETTINGS
 
 # Prevent Decompression Bomb (Zip Bomb) RAM exhaustion attacks (Max 25 Megapixels)
-Image.MAX_IMAGE_PIXELS = 25_000_000
-MAX_SAFE_DIMENSION = 6000
+Image.MAX_IMAGE_PIXELS = 51_000_000
+MAX_SAFE_DIMENSION = 8700
 
 # In-memory sliding-window rate limiter (Max 8 scans per 60 seconds per client session)
 _RATE_WINDOW_SEC = 60.0
@@ -61,6 +61,9 @@ def validate_image_binary(file_bytes: bytes, declared_ext: str) -> Tuple[bool, s
             w, h = img.size
             if w > MAX_SAFE_DIMENSION or h > MAX_SAFE_DIMENSION:
                 return False, f"Security Alert: Image dimensions ({w}x{h}) exceed safe {MAX_SAFE_DIMENSION}px ceiling."
+            if img.format != "JPEG" and w * h > 25_000_000:
+                return False, "Rejected: PNG/WEBP images are limited to 25 megapixels."
+            img.draft("RGB", (1024, 1024))
             img.load()
     except Image.DecompressionBombError:
         return False, "Security Alert: Decompression bomb payload blocked."

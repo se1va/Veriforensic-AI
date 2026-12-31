@@ -57,7 +57,7 @@ class ForensicConfig:
         "flux",
         "novelai",
         "invokeai",
-        "generative",
+        "generative diffusion",
     )
     EDITING_SOFTWARE_KEYWORDS: Tuple[str, ...] = (
         "photoshop",

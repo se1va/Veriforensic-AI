@@ -12,8 +12,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-DEFAULT_ADMIN_USERNAME = "Anamaht"
-DEFAULT_ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "Selva@2006")
+DEFAULT_ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
+DEFAULT_ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD") or os.urandom(24).hex()
 
 _FAILED_LOGINS: Dict[str, Deque[float]] = defaultdict(deque)
 _LOCKOUT_WINDOW = 900.0  # 15 minutes

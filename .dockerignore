@@ -5,3 +5,8 @@ __pycache__/
 .web/
 reflex.db
 uploaded_files/
+
+.env
+uploaded_files
+.web
+.git

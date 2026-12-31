@@ -9,6 +9,7 @@ class VerdictCategory(str, Enum):
     AUTHENTIC = "REAL — AUTHENTIC PHOTO"
     SUSPICIOUS = "FAKE / EDITED — AI-MODIFIED"
     SYNTHETIC = "FAKE — AI-GENERATED"
+    INCONCLUSIVE = "INCONCLUSIVE — NEEDS HUMAN REVIEW"
 
 @dataclass
 class AnalyzerResult:

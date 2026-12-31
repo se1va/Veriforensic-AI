@@ -55,19 +55,16 @@ def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, Any] |
     telem = dict(engine_telemetry or {})
 
     if not groq_key:
-        return AnalyzerResult("Groq Direct Vision Auditor", 95.0 if pixel_clues else 50.0, 85.0 if pixel_clues else 0.0, "Groq API key not configured.", pixel_clues, execution_ms=round((time.perf_counter() - start_time) * 1000.0, 2))
+        return AnalyzerResult("Groq Direct Vision Auditor", 50.0, 0.0, "Groq API key not configured.", pixel_clues, execution_ms=round((time.perf_counter() - start_time) * 1000.0, 2))
 
     try:
         from groq import Groq
         client = Groq(api_key=groq_key)
         all_models = [m.id for m in client.models.list().data]
-        vision_candidates = [
-            "meta-llama/llama-4-scout-17b-16e-instruct",
-            "meta-llama/llama-4-maverick-17b-128e-instruct",
-            "llama-3.2-90b-vision-preview",
-            "llama-3.2-11b-vision-preview",
-        ]
+        vision_candidates = ("qwen/qwen3.8-27b", "meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct", "llama-3.2-90b-vision-preview", "llama-3.2-11b-vision-preview")
         vision_model = next((m for m in vision_candidates if m in all_models), "")
+        if not vision_model:
+            return AnalyzerResult("Groq Direct Vision Auditor", 50.0, 0.0, "No Groq vision model is available.", pixel_clues)
         b64_url = _encode_image_for_groq(image_path)
 
         prompt = (
@@ -87,21 +84,10 @@ def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, Any] |
             '"public_points": ["1. What This Photo Shows: ...", "2. Watermark & Origin Check: ...", "3. Visual Details, Text & Lighting Check: ...", "4. Camera Sensor & Compression Check: ...", "5. Final Plain-English Conclusion: ..."]}'
         )
 
-        if vision_model:
-            chat = client.chat.completions.create(
-                model=vision_model,
-                messages=[{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": b64_url}}]}],
-                temperature=0.1,
-                response_format={"type": "json_object"},
-            )
-        else:
-            fallback_llm = "openai/gpt-oss-120b" if "openai/gpt-oss-120b" in all_models else all_models[0]
-            chat = client.chat.completions.create(model=fallback_llm, messages=[{"role": "user", "content": prompt}], temperature=0.1, response_format={"type": "json_object"})
+        chat = client.chat.completions.create(model=vision_model, messages=[{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": b64_url}}]}], temperature=0.1, response_format={"type": "json_object"})
 
         parsed = json.loads(chat.choices[0].message.content)
         fake_pct = round(min(max(float(parsed.get("verified_fake_probability", 50.0)), 0.0), 100.0), 2)
-        if pixel_clues and fake_pct < 90.0:
-            fake_pct = 96.5
         status = str(parsed.get("verifier_status", "VERIFIED")).strip()
         photo_desc = str(parsed.get("photo_description", "")).strip()
         summary = str(parsed.get("plain_summary", "Direct visual verification completed.")).strip()
@@ -125,8 +111,8 @@ def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, Any] |
         is_rate_limit = "429" in err_str or "rate limit" in err_str.lower()
         return AnalyzerResult(
             analyzer_name="Groq Direct Vision Auditor",
-            fake_probability=95.0 if pixel_clues else 50.0,
-            confidence=80.0 if pixel_clues else 0.0,
+            fake_probability=50.0,
+            confidence=0.0,
             summary="Groq vision verifier cooling down (local 3-Brain & spectral consensus active).",
             findings=pixel_clues,
             sub_details={"groq_rate_limited": "true"} if is_rate_limit else {},

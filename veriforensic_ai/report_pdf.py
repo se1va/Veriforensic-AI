@@ -3,7 +3,7 @@ def _clean_pdf_text(val: str) -> str:
     s = str(val or "")
     for ch in ("\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2212"):
         s = s.replace(ch, "-")
-    return s.replace("\u2018", "'").replace("\u2019", "'").replace("\u201c", """).replace("\u201d", """)
+    return s.translate(str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'}))
 
 import html as _html
 import os
@@ -41,6 +41,10 @@ VERDICT_AMBER = colors.HexColor("#B45309")
 VERDICT_RED = colors.HexColor("#B91C1C")
 
 
+def _esc(v) -> str:
+    return _html.escape(_clean_pdf_text(v))
+
+
 def _build_styles() -> dict:
     base = getSampleStyleSheet()
     return {
@@ -59,7 +63,7 @@ def _base64_to_tmp_path(web_path: str) -> str:
     if isinstance(web_path, str) and web_path.startswith("data:image/") and ";base64," in web_path:
         try:
             raw = base64.b64decode(web_path.split(";base64,", 1)[1])
-            h = hashlib.md5(raw[:256]).hexdigest()[:12]
+            h = hashlib.sha256(raw).hexdigest()[:32]
             tmp_p = os.path.join(tempfile.gettempdir(), f"vf_pdf_{h}.jpg")
             if not os.path.exists(tmp_p):
                 with open(tmp_p, "wb") as tf:
@@ -104,7 +108,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
         Paragraph(f"<b>CASE ID:</b> {report.scan_id.upper()}<br/><b>ISSUED:</b> {report.created_at_utc}", ParagraphStyle("HR", parent=styles["body"], fontSize=8.2, alignment=TA_RIGHT)),
     ]], colWidths=[112 * mm, 66 * mm])
     hdr.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), BLUE_TINT), ("BOX", (0, 0), (-1, -1), 0.8, COBALT_ACCENT), ("PADDING", (0, 0), (-1, -1), 8)]))
-    story.extend([hdr, Spacer(1, 8), Paragraph("CERTIFICATE OF DIGITAL IMAGE FORENSIC EXAMINATION", styles["doc_title"]), Paragraph("Multi-modal forensic examination combining Vision Transformer neural detection, Grad-CAM saliency, ELA compression, 2D FFT spectral analysis, sensor noise, and EXIF provenance.", styles["doc_subtitle"])])
+    story.extend([hdr, Spacer(1, 8), Paragraph("CERTIFICATE OF DIGITAL IMAGE FORENSIC EXAMINATION", styles["doc_title"]), Paragraph("Multi-modal forensic examination combining Vision Transformer neural detection, edge saliency, ELA compression, 2D FFT spectral analysis, sensor noise, and EXIF provenance.", styles["doc_subtitle"])])
 
     story.append(Spacer(1, 16))
     story.append(Paragraph("1. EVIDENCE IDENTIFICATION &amp; CHAIN-OF-CUSTODY", styles["section_header"]))
@@ -120,11 +124,11 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
 
     story.append(Spacer(1, 16))
     story.append(Paragraph("2. EXECUTIVE FORENSIC DETERMINATION", styles["section_header"]))
-    v_col = VERDICT_RED if report.verdict == VerdictCategory.SYNTHETIC else (VERDICT_AMBER if report.verdict == VerdictCategory.SUSPICIOUS else VERDICT_GREEN)
+    v_col = VERDICT_RED if report.verdict == VerdictCategory.SYNTHETIC else (VERDICT_GREEN if report.verdict == VerdictCategory.AUTHENTIC else VERDICT_AMBER)
     v_hex = v_col.hexval().replace("0x", "#")
     v_tbl = Table([
         [Paragraph(f"<font size='8' color='#475569'><b>CLASSIFICATION</b></font><br/><font size='13' color='{v_hex}'><b>{report.verdict.value}</b></font>", styles["body"]), Paragraph(f"<font size='8' color='#475569'><b>RISK SCORE</b></font><br/><font size='15' color='{v_hex}'><b>{report.overall_fake_score:.1f}%</b></font>", ParagraphStyle("VR", parent=styles["body"], alignment=TA_RIGHT))],
-        [Paragraph(f"<b>Summary:</b> {_clean_pdf_text(report.executive_summary)}", styles["body"]), ""],
+        [Paragraph(f"<b>Summary:</b> {_esc(report.executive_summary)}", styles["body"]), ""],
     ], colWidths=[118 * mm, 60 * mm])
     v_tbl.setStyle(TableStyle([("SPAN", (0, 1), (1, 1)), ("BACKGROUND", (0, 0), (-1, -1), SURFACE_TINT), ("BOX", (0, 0), (-1, -1), 1.0, v_col), ("PADDING", (0, 0), (-1, -1), 7)]))
     story.append(v_tbl)
@@ -132,15 +136,15 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     story.append(Spacer(1, 16))
     story.append(Paragraph("3. MULTI-LAYER ANALYTICAL BREAKDOWN", styles["section_header"]))
     rows = [["Forensic Module", "Risk", "Conf.", "Technical Determination"]]
-    if report.ai_result and report.ai_result.sub_scores:
+    if report.ai_result:
         sc = report.ai_result.sub_scores
         dt = report.ai_result.sub_details or {}
         for b_key, b_name in [("brain1", "AI Brain 1: Swin-384-HiRes"), ("brain2", "AI Brain 2: SMOGY-Photoreal-AI"), ("brain3", "AI Brain 3: SigLIP-GenAI-v2")]:
             sc_d = sc if isinstance(sc, dict) else {}; dt_d = dt if isinstance(dt, dict) else {}
-            rows.append([Paragraph(f"<i>{b_name}</i>", styles["body"]), f"{sc_d.get(b_key, 0.0):.1f}%", "95%", Paragraph(str(dt_d.get(b_key, "")), styles["body"])])
+            rows.append([Paragraph(f"<i>{b_name}</i>", styles["body"]), f"{sc_d[b_key]:.1f}%" if b_key in sc_d else "N/A", "-", Paragraph(_esc(dt_d.get(b_key, "Detector unavailable")), styles["body"])])
     for item in [report.ai_result, report.ela_result, report.fft_result, report.noise_result, report.metadata_result]:
         if item:
-            rows.append([Paragraph(f"<b>{item.analyzer_name}</b>", styles["body"]), f"{item.fake_probability:.1f}%", f"{item.confidence:.0f}%", Paragraph(item.summary, styles["body"])])
+            rows.append([Paragraph(f"<b>{item.analyzer_name}</b>", styles["body"]), f"{item.fake_probability:.1f}%", f"{item.confidence:.0f}%", Paragraph(_esc(item.summary), styles["body"])])
     m_tbl = Table(rows, colWidths=[45 * mm, 20 * mm, 20 * mm, 93 * mm])
     m_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), NAVY_PRIMARY), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, SURFACE_TINT]), ("PADDING", (0, 0), (-1, -1), 5.5)]))
     story.append(m_tbl)
@@ -148,13 +152,13 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     story.append(Paragraph("4. EXIF METADATA &amp; EVIDENTIARY NOTICE", styles["section_header"]))
     md = report.metadata_details
     if md:
-        e_tbl = Table([["Camera Make", md.camera_make, "Model", md.camera_model], ["Software", md.software_tag, "Timestamp", md.capture_timestamp]], colWidths=[34 * mm, 55 * mm, 34 * mm, 55 * mm])
+        e_tbl = Table([["Camera Make", Paragraph(_esc(md.camera_make), styles["body"]), "Model", Paragraph(_esc(md.camera_model), styles["body"])], ["Software", Paragraph(_esc(md.software_tag), styles["body"]), "Timestamp", Paragraph(_esc(md.capture_timestamp), styles["body"])]], colWidths=[34 * mm, 55 * mm, 34 * mm, 55 * mm])
         e_tbl.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, -1), SURFACE_TINT), ("BACKGROUND", (2, 0), (2, -1), SURFACE_TINT), ("GRID", (0, 0), (-1, -1), 0.5, BORDER_LIGHT), ("FONTSIZE", (0, 0), (-1, -1), 8.2), ("PADDING", (0, 0), (-1, -1), 5.5)]))
         story.extend([e_tbl, Spacer(1, 6)])
         for flag in md.detected_flags:
-            story.append(Paragraph(f"• {flag}", styles["body"]))
+            story.append(Paragraph(f"• {_esc(flag)}", styles["body"]))
 
-    att = Table([[Paragraph(f"<b>EVIDENTIARY NOTICE:</b> Generated deterministically by {SETTINGS.APP_NAME} v{SETTINGS.APP_VERSION}. SHA-256 digest binds this certificate to the exact binary file analyzed.", styles["footer_legal"])]], colWidths=[178 * mm])
+    att = Table([[Paragraph(f"<b>EVIDENTIARY NOTICE:</b> Automated, probabilistic assessment generated by {SETTINGS.APP_NAME} v{SETTINGS.APP_VERSION}. SHA-256 digest binds this certificate to the exact binary file analyzed.", styles["footer_legal"])]], colWidths=[178 * mm])
     att.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), BLUE_TINT), ("BOX", (0, 0), (-1, -1), 0.6, COBALT_ACCENT), ("PADDING", (0, 0), (-1, -1), 7)]))
     story.extend([Spacer(1, 10), att])
     # Include 5 Plain-English Public Verification Points in Court PDF
@@ -166,7 +170,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
             story.append(Spacer(1, 10))
             story.append(Paragraph("<font size=11 color=#1E3A8A><b>5. INDEPENDENT VISUAL &amp; PLAIN-ENGLISH FORENSIC EXPLANATION</b></font>", styles["body"]))
             for pt in pub_pts[:5]:
-                story.append(Paragraph(f"&bull; {_clean_pdf_text(pt)}", styles["body"]))
+                story.append(Paragraph(f"&bull; {_esc(pt)}", styles["body"]))
                 story.append(Spacer(1, 9))
 
     story.append(Spacer(1, 18))
@@ -197,7 +201,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
                 RLImage(heat_src, width=220, height=165, kind="proportional") if heat_src else Paragraph("Forensic Overlay", styles["body"]),
             ], [
                 Paragraph("<i>Exhibit A: Original Evidence Baseline</i>", styles["body"]),
-                Paragraph("<i>Exhibit B: Grad-CAM / Tamper Localization Map</i>", styles["body"]),
+                Paragraph("<i>Exhibit B: Edge/texture saliency (not a model attribution)</i>", styles["body"]),
             ]]
             ev_table = Table(img_cells, colWidths=[240, 240])
             ev_table.setStyle(TableStyle([

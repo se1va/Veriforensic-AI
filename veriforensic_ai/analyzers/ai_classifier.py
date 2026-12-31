@@ -68,7 +68,7 @@ def _classify_agreement(scores: List[float]) -> str:
     return "Majority Synthetic" if high_cnt >= 2 else "Split / Borderline"
 
 def _fuse_brain_scores(sub_scores: Dict[str, float], weights_used: Dict[str, float], is_gray: bool) -> float:
-    valid = [v for v in sub_scores.values() if v > 0.0]
+    valid = list(sub_scores.values())
     if not valid:
         return 35.0
     if len(valid) == 1:
@@ -91,16 +91,19 @@ def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
     from huggingface_hub import InferenceClient
     start_time = time.perf_counter()
     client = InferenceClient(provider="hf-inference", token=hf_token)
-    sub_scores: Dict[str, float] = {"brain1": 0.0, "brain2": 0.0, "brain3": 0.0}
+    sub_scores: Dict[str, float] = {}
     sub_details: Dict[str, str] = {}
     weights_used: Dict[str, float] = {}
     findings: List[str] = []
+    findings_models: List[str] = []
     valid_scores: List[float] = []
     crop_path = _create_sharp_subject_crop(image_path)
     try:
         for key, alias, _, weight in ENSEMBLE_MODELS:
             scored, last_err = False, ""
             for model_id in CLOUD_FALLBACK_MODELS.get(key, ()):
+                if any(f"({model_id.split('/')[-1]})" in d for d in findings_models):
+                    continue
                 try:
                     full_preds = client.image_classification(image_path, model=model_id)
                     full_pct = _score_from_label_dict({p.label: float(p.score) for p in full_preds})
@@ -116,6 +119,7 @@ def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
                             pass
                     sub_scores[key], sub_details[key], weights_used[key] = eff_pct, detail_str, weight
                     findings.append(detail_str)
+                    findings_models.append(f"({model_id.split('/')[-1]})")
                     valid_scores.append(eff_pct)
                     scored = True
                     break
@@ -131,7 +135,7 @@ def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
                 pass
     elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
     if not valid_scores:
-        return AnalyzerResult("3-Brain Cloud AI", 35.0, 40.0, "Cloud inference rate-limited; relying on ELA/Noise forensics.", findings, sub_scores=sub_scores, sub_details=sub_details, execution_ms=elapsed_ms)
+        return AnalyzerResult("3-Brain Cloud AI", 50.0, 0.0, "AI detectors unavailable; no AI assessment was made.", findings, sub_scores=sub_scores, sub_details=sub_details, execution_ms=elapsed_ms)
     agreement = _classify_agreement(valid_scores)
     sub_details["agreement"] = agreement
     ensemble_fake = _fuse_brain_scores(sub_scores, weights_used, _is_grayscale_image(image_path))
@@ -185,7 +189,7 @@ def analyze_with_ai_classifier(image_path: str) -> AnalyzerResult:
                     views.append(tile)
         effective_scores: List[float] = []
         findings: List[str] = []
-        sub_scores: Dict[str, float] = {"brain1": 0.0, "brain2": 0.0, "brain3": 0.0}
+        sub_scores: Dict[str, float] = {}
         sub_details: Dict[str, str] = {}
         weights_used: Dict[str, float] = {}
         for key, alias, _, weight, processor, model in singleton.engines:

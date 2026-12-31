@@ -108,6 +108,25 @@ class ForensicRepository:
             return list(session.exec(statement).all())
 
     @staticmethod
+    def _summaries(where) -> list:
+        init_database()
+        R = ForensicScanRecord
+        q = select(R.scan_id, R.original_filename, R.sha256_hash, R.verdict, R.overall_fake_score, R.created_at_utc)
+        with Session(engine) as session:
+            return list(session.exec(q.where(where).order_by(R.id.desc()).limit(30)).all())
+
+    @staticmethod
+    def get_by_ids(ids: list) -> list:
+        return ForensicRepository._summaries(ForensicScanRecord.scan_id.in_(ids))
+
+    @staticmethod
+    def find_exact(q: str) -> list:
+        if len(q) not in (12, 64):
+            return []
+        col = ForensicScanRecord.scan_id if len(q) == 12 else ForensicScanRecord.sha256_hash
+        return ForensicRepository._summaries(col == q)
+
+    @staticmethod
     def get_report_by_scan_id(scan_id: str) -> Optional[ForensicReport]:
         """Reconstruct a full ForensicReport dataclass from a stored scan_id."""
         init_database()

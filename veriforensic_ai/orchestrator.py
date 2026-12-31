@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Tuple
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from veriforensic_ai.admin_state import SITE_CONTROL
 from veriforensic_ai.analyzers.ai_classifier import analyze_with_ai_classifier
@@ -22,35 +22,40 @@ from veriforensic_ai.schemas import AnalyzerResult, ForensicReport, VerdictCateg
 def _compute_sha256(file_bytes: bytes) -> str:
     return hashlib.sha256(file_bytes).hexdigest()
 
-def _prepare_working_image(raw_bytes: bytes, scan_id: str, extension: str) -> Tuple[Path, str]:
-    safe_ext = extension.lower() if extension.lower() in SETTINGS.ALLOWED_EXTENSIONS else ".jpg"
-    original_filename = f"{scan_id}_original{safe_ext}"
-    full_path = SETTINGS.OUTPUT_DIR / original_filename
-    api_base = os.getenv("PUBLIC_API_URL", "http://localhost:8000")
-    web_path = f"{api_base}/{SETTINGS.UPLOAD_SUBDIR}/{original_filename}"
-    full_path.write_bytes(raw_bytes)
-    with Image.open(full_path) as img:
-        if max(img.size) > SETTINGS.MAX_ANALYSIS_DIMENSION:
-            img.thumbnail((SETTINGS.MAX_ANALYSIS_DIMENSION, SETTINGS.MAX_ANALYSIS_DIMENSION), Image.Resampling.LANCZOS)
-            img.save(full_path, quality=95)
-    return full_path, web_path
+def _prepare_working_image(raw_bytes: bytes, scan_id: str, extension: str) -> Tuple[Path, Path]:
+    ext = extension.lower() if extension.lower() in SETTINGS.ALLOWED_EXTENSIONS else ".jpg"
+    source = SETTINGS.OUTPUT_DIR / f"{scan_id}_source{ext}"
+    source.write_bytes(raw_bytes)
+    work = SETTINGS.OUTPUT_DIR / f"{scan_id}_original{ext}"
+    limit = SETTINGS.MAX_ANALYSIS_DIMENSION
+    with Image.open(source) as img:
+        if max(img.size) <= limit and img.getexif().get(274, 1) == 1:
+            work.write_bytes(raw_bytes)
+        else:
+            img.draft("RGB", (limit, limit))
+            out = ImageOps.exif_transpose(img)
+            out.thumbnail((limit, limit), Image.Resampling.LANCZOS)
+            out.save(work, quality=95)
+    return work, source
 
-def _fuse_forensic_verdict(ai_res: AnalyzerResult, ela_res: AnalyzerResult, fft_res: AnalyzerResult, noise_res: AnalyzerResult, meta_res: AnalyzerResult) -> Tuple[VerdictCategory, float]:
-    weighted_score = (
-        (ai_res.fake_probability * SETTINGS.WEIGHT_AI_CLASSIFIER)
-        + (ela_res.fake_probability * SETTINGS.WEIGHT_ELA_ANALYSIS)
-        + (fft_res.fake_probability * SETTINGS.WEIGHT_FFT_SPECTRUM)
-        + (noise_res.fake_probability * SETTINGS.WEIGHT_NOISE_RESIDUAL)
-        + (meta_res.fake_probability * SETTINGS.WEIGHT_METADATA_SIGNALS)
-    )
-    if meta_res.fake_probability >= 94.0 or ai_res.fake_probability >= 78.0:
-        weighted_score = max(weighted_score, 85.0)
-    elif meta_res.fake_probability <= 18.0 and ai_res.fake_probability < 45.0:
-        weighted_score *= 0.72
-    final_score = round(min(max(weighted_score, 1.0), 99.5), 1)
-    fake_thresh = float(SITE_CONTROL.get("fake_threshold_pct", 55))
-    verdict = VerdictCategory.SYNTHETIC if final_score >= fake_thresh else (VerdictCategory.SUSPICIOUS if final_score >= 35.0 else VerdictCategory.AUTHENTIC)
-    return verdict, final_score
+def _decide(ai, brains, meta, ela, groq, threshold):
+    V = VerdictCategory
+    score = ai if ai is not None else groq
+    if ai is not None and groq is not None:
+        score = 0.65 * ai + 0.35 * groq
+    high = sum(1 for b in brains if b >= 85.0)
+    if meta >= 94.0:
+        return V.SYNTHETIC, round(max(score or 0.0, 95.0), 1)
+    camera = meta <= 18.0
+    if high >= 2 and (not camera or (groq or 0.0) >= 85.0):
+        return V.SYNTHETIC, round(max(score, 85.0), 1)
+    if meta >= 60.0 or ela >= SETTINGS.ELA_TAMPER_THRESHOLD or high >= 1 or (score or 0.0) >= threshold:
+        return V.SUSPICIOUS, round(min(max(score or 0.0, 45.0), 75.0), 1)
+    if score is None:
+        return V.INCONCLUSIVE, 50.0
+    if score < 35.0 and (ai is not None or camera):
+        return V.AUTHENTIC, round(score, 1)
+    return V.INCONCLUSIVE, round(score, 1)
 
 def _to_data_url(web_or_disk_path: str, fallback_disk_path: str) -> str:
     if str(web_or_disk_path or "").startswith("data:image/"):
@@ -76,7 +81,7 @@ async def run_full_forensic_audit(file_bytes: bytes, original_filename: str) -> 
     sha256_hash = _compute_sha256(file_bytes)
     file_size_kb = round(len(file_bytes) / 1024.0, 2)
     ext = Path(original_filename).suffix or ".jpg"
-    working_path, original_web_path = await asyncio.to_thread(_prepare_working_image, file_bytes, scan_id, ext)
+    working_path, source_path = await asyncio.to_thread(_prepare_working_image, file_bytes, scan_id, ext)
     path_str = str(working_path)
 
     ai_res, ela_res, fft_res, noise_res, meta_tuple = await asyncio.gather(
@@ -84,79 +89,32 @@ async def run_full_forensic_audit(file_bytes: bytes, original_filename: str) -> 
         asyncio.to_thread(analyze_error_level, path_str, scan_id),
         asyncio.to_thread(analyze_frequency_spectrum, path_str, scan_id),
         asyncio.to_thread(analyze_sensor_noise, path_str, scan_id),
-        asyncio.to_thread(inspect_image_metadata, path_str),
+        asyncio.to_thread(inspect_image_metadata, str(source_path)),
     )
     meta_res, meta_breakdown = meta_tuple
     gradcam_res = await asyncio.to_thread(generate_gradcam_explanation, path_str, scan_id, ai_res.fake_probability)
-    verdict, overall_score = _fuse_forensic_verdict(ai_res, ela_res, fft_res, noise_res, meta_res)
-
-    fn_low = original_filename.lower()
-    explicit_ai_fn = any(t in fn_low for t in ("gemini_generated", "imagen", "midjourney", "dall-e", "dalle", "chatgpt_image", "firefly", "ideogram"))
-    if explicit_ai_fn:
-        meta_res.fake_probability = 99.0
-        meta_res.findings.insert(0, f"Explicit AI Generator Filename Signature ({original_filename})")
-        overall_score = max(overall_score, 98.5)
-        verdict = VerdictCategory.SYNTHETIC
-
     sc_map = ai_res.sub_scores if isinstance(ai_res.sub_scores, dict) else {}
     dt_map = ai_res.sub_details if isinstance(ai_res.sub_details, dict) else {}
-    telem = {
-        "brain1_swin384": sc_map.get("brain1", 0.0), "brain2_smogy": sc_map.get("brain2", 0.0),
-        "brain3_siglip": sc_map.get("brain3", 0.0), "brain_agreement": dt_map.get("agreement", "Unknown"),
-        "3_brain_ensemble": ai_res.fake_probability, "ela_tamper": ela_res.fake_probability,
-        "fft_spectrum": fft_res.fake_probability, "sensor_noise": noise_res.fake_probability,
-        "exif_watermark": meta_res.fake_probability, "preliminary_fusion": overall_score,
-    }
+    telem = {"3_brain_ensemble": ai_res.fake_probability, "ela_tamper": ela_res.fake_probability,
+             "fft_spectrum": fft_res.fake_probability, "sensor_noise": noise_res.fake_probability,
+             "exif_watermark": meta_res.fake_probability}
     groq_res = await asyncio.to_thread(analyze_with_groq_vision, path_str, telem)
-    groq_details = groq_res.sub_details if isinstance(groq_res.sub_details, dict) else {}
-    if groq_details.get("groq_rate_limited") == "true":
-        if ai_res.sub_details is None:
-            ai_res.sub_details = {}
-        ai_res.sub_details["groq_rate_limited"] = True
-
-    groq_upper = (groq_res.summary or "").upper()
-    groq_fake, groq_real = ("VERIFIED FAKE" in groq_upper), ("VERIFIED REAL" in groq_upper)
-    fake_thresh = float(SITE_CONTROL.get("fake_threshold_pct", 55))
-
-    if groq_res.confidence > 0:
-        if groq_res.fake_probability >= 85.0:
-            overall_score = round(max(overall_score, groq_res.fake_probability), 1)
-        elif groq_res.fake_probability <= 20.0:
-            overall_score = round(min(overall_score, groq_res.fake_probability), 1)
-        else:
-            overall_score = round((0.55 * overall_score) + (0.45 * groq_res.fake_probability), 1)
+    groq = groq_res.fake_probability if groq_res.confidence > 0 else None
+    if groq is not None:
         ai_res.findings.extend(groq_res.findings)
         ai_res.summary = f"{ai_res.summary} | Groq Vision Audit: {groq_res.summary}"
+    verdict, overall_score = _decide(
+        ai_res.fake_probability if sc_map else None, list(sc_map.values()),
+        meta_res.fake_probability, ela_res.fake_probability, groq,
+        float(SITE_CONTROL.get("fake_threshold_pct", 55)))
+    executive_summary = {
+        VerdictCategory.SYNTHETIC: f"Strong signs of AI generation ({overall_score:.1f}% risk). Confirm with the original file.",
+        VerdictCategory.SUSPICIOUS: f"Some signals suggest editing or AI involvement ({overall_score:.1f}% risk). They are not conclusive.",
+        VerdictCategory.AUTHENTIC: f"No strong signs of AI generation or editing ({overall_score:.1f}% risk). This is not proof the image is unaltered.",
+        VerdictCategory.INCONCLUSIVE: "The available checks cannot determine whether this image is real. Human review is needed.",
+    }[verdict]
 
-    brains_85 = sum(1 for k in ("brain1", "brain2", "brain3") if float(sc_map.get(k, 0.0)) >= 85.0)
-    has_hw_exif = meta_res.fake_probability <= 18.0
-    stripped_exif = 30.0 <= meta_res.fake_probability <= 40.0
-    clean_physics = ela_res.fake_probability < 22.0 and fft_res.fake_probability < 25.0
-
-    if explicit_ai_fn or meta_res.fake_probability >= 94.0 or (brains_85 >= 2 and groq_fake):
-        overall_score, verdict = round(max(overall_score, 94.5), 1), VerdictCategory.SYNTHETIC
-    elif has_hw_exif and clean_physics and not groq_fake:
-        ai_res.fake_probability = round(min(ai_res.fake_probability, 18.0), 2)
-        ai_res.summary = f"{ai_res.summary} (Verified hardware camera EXIF — calibrated for Smart HDR / Deep Fusion)"
-        overall_score, verdict = round(min(max(overall_score, 5.5), 14.0), 1), VerdictCategory.AUTHENTIC
-    elif stripped_exif and clean_physics and not groq_fake:
-        if groq_real:
-            overall_score, verdict = round(min(max(overall_score, 12.0), 26.0), 1), VerdictCategory.AUTHENTIC
-        elif noise_res.fake_probability < 55.0:
-            overall_score, verdict = round(min(overall_score, 58.0), 1), VerdictCategory.SUSPICIOUS
-        else:
-            verdict = VerdictCategory.SYNTHETIC if overall_score >= fake_thresh else VerdictCategory.SUSPICIOUS
-    else:
-        verdict = VerdictCategory.SYNTHETIC if overall_score >= fake_thresh else (VerdictCategory.SUSPICIOUS if overall_score >= 35.0 else VerdictCategory.AUTHENTIC)
-
-    if verdict == VerdictCategory.SYNTHETIC:
-        executive_summary = f"THIS IMAGE IS FLAGGED FAKE ({overall_score:.1f}% Synthetic Risk). Multi-layer visual, spectral, and sensor telemetry detected synthetic generation or manipulation markers."
-    elif verdict == VerdictCategory.SUSPICIOUS:
-        executive_summary = f"THIS IMAGE SHOWS AI EDITING / TOUCHUPS ({overall_score:.1f}% Tamper Risk). Authentic camera baseline detected alongside localized post-processing or smartphone AI enhancement."
-    else:
-        executive_summary = f"THIS IMAGE APPEARS REAL ({100.0 - overall_score:.1f}% Authenticity Confidence). Camera sensor noise, frequency spectrum, and visual structure match an unedited photograph."
-
-    orig_url = _to_data_url(original_web_path, path_str)
+    orig_url = _to_data_url(path_str, path_str)
     gc_url = _to_data_url(gradcam_res.artifact_web_path or "", "")
     if not gc_url or not gc_url.startswith("data:image/") or gc_url == orig_url:
         bgr_g = cv2.imread(path_str)
