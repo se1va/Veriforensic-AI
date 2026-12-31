@@ -118,6 +118,8 @@ class ForensicRepository:
 
     @staticmethod
     def get_by_ids(ids: list) -> list:
+        if not ids:
+            return []
         return ForensicRepository._summaries(ForensicScanRecord.scan_id.in_(ids))
 
     @staticmethod

@@ -112,7 +112,8 @@ def upload_zone() -> rx.Component:
                 ForensicState.show_review_gate,
                 _review_gate_card(),
                 rx.vstack(
-                    rx.upload(
+                    rx.box(
+                        rx.upload(
                         rx.center(
                             rx.vstack(
                                 rx.center(
@@ -160,6 +161,9 @@ def upload_zone() -> rx.Component:
                         _hover={"border_color": "#2563EB", "background": "#F8FAFC"},
                         box_shadow="0 4px 20px rgba(15, 23, 42, 0.04)",
                         cursor="pointer",
+                        width="100%",
+                    ),
+                        key=ForensicState.upload_generation.to(str),
                         width="100%",
                     ),
                     rx.cond(

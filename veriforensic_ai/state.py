@@ -164,6 +164,7 @@ class ForensicState(rx.State):
         self.has_submitted_review = True
         self.show_review_gate = False
         self.gate_error = ""
+        self.upload_generation += 1
         return rx.clear_selected_files("forensic_image_dropzone")
 
     def set_search_query(self, val: str) -> None:
@@ -434,6 +435,7 @@ class ForensicState(rx.State):
                 self.pdf_report_web_path = batch_pdf_url
             async with self:
                 self.is_analyzing, self.progress_message = False, ""
+                self.upload_generation += 1
                 self.active_evidence_tab = "original"
                 self.auto_cycle_tabs = True
             yield ForensicState.auto_cycle_evidence_loop
