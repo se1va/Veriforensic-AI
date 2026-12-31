@@ -89,7 +89,7 @@ def history_page() -> rx.Component:
                 ),
             ),
             width="100%",
-            max_width="1320px",
+            class_name="vf-page-wrap", max_width="1320px",
             margin="0 auto",
             padding_x="6",
             padding_y="6",

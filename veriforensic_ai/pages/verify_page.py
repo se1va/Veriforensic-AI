@@ -17,7 +17,7 @@ def verify_page() -> rx.Component:
                     "Enter the Audit ID (e.g., a1b2c3d4e5f6) or 64-character SHA-256 fingerprint printed on any VeriForensic AI PDF certificate to verify that it has not been altered.",
                     font_size="0.92rem",
                     color="#475569",
-                    text_align="center",
+                    class_name="vf-hero-center", text_align="center",
                     max_width="680px",
                 ),
                 spacing="3",

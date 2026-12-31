@@ -5,15 +5,72 @@ html, body {
 *, *::before, *::after {
     box-sizing: border-box !important;
 }
+
+/* Lock page containers & centered hero blocks across SSR and React hydration */
+.vf-page-wrap {
+    width: 100% !important;
+    max-width: 1320px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+}
+.vf-hero-center {
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+}
+.vf-btn-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+}
+
+/* Lock Desktop (>= 768px) vs Mobile (< 768px) visibility and navbar layout */
 @media (min-width: 768px) {
-    .vf-desktop-nav, .vf-desktop-only { display: flex !important; }
+    .vf-nav-row {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+    }
+    .vf-desktop-nav {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: center !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+    .vf-desktop-only { display: flex !important; }
     .vf-mobile-nav, .vf-mobile-only { display: none !important; }
 }
+
 @media (max-width: 767px) {
+    .vf-nav-row {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+    }
     .vf-desktop-nav, .vf-desktop-only { display: none !important; }
-    .vf-mobile-nav { display: flex !important; }
+    .vf-mobile-nav {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: center !important;
+        width: 100% !important;
+    }
     .vf-mobile-only { display: block !important; }
 }
+
+/* Lock /lab upload dropzone centering across SSR and hydration */
 #forensic_image_dropzone, .rx-Upload {
     width: 100% !important;
     max-width: 100% !important;

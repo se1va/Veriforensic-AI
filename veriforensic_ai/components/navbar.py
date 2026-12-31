@@ -86,6 +86,7 @@ def navbar() -> rx.Component:
                     justify="end",
                     flex="1",
                 ),
+                class_name="vf-nav-row",
                 justify="between",
                 width="100%",
                 align_items="center",
