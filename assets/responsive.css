@@ -32,3 +32,14 @@ img { max-width: 100%; }
   justify-content: center !important;
   margin-inline: auto !important;
 }
+
+/* Lock navbar icon & button sub-pixel vertical alignment across SSR and hydration */
+.vf-nav-row svg, .vf-desktop-nav svg, .vf-mobile-nav svg, button svg {
+  display: block !important;
+  flex-shrink: 0 !important;
+}
+.vf-desktop-nav a, .vf-mobile-nav a, .vf-desktop-nav .rt-Flex, .vf-mobile-nav .rt-Flex {
+  display: inline-flex !important;
+  align-items: center !important;
+  line-height: 1.25 !important;
+}
