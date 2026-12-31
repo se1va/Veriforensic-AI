@@ -31,7 +31,7 @@ app = rx.App(
                     s.id = id;
                     s.textContent = "html,body{max-width:100vw!important;overflow-x:hidden!important}" +
                         ".vf-page-wrap{width:100%!important;max-width:1320px!important;margin-left:auto!important;margin-right:auto!important}" +
-                        ".vf-hero-center{width:100%!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;margin-left:auto!important;margin-right:auto!important}" +
+                        ".vf-row-center{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:center!important;width:100%!important}.vf-hero-center{width:100%!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;margin-left:auto!important;margin-right:auto!important}" +
                         "@media(min-width:992px){.vf-nav-row{display:grid!important;grid-template-columns:1fr auto 1fr!important;align-items:center!important;width:100%!important}.vf-nav-row>:first-child{justify-self:start!important}.vf-nav-row>:last-child{justify-self:end!important}.vf-desktop-nav{display:flex!important}.vf-mobile-nav,.vf-mobile-only{display:none!important}}" +
                         "@media(max-width:991px){.vf-nav-row{display:flex!important;justify-content:space-between!important;width:100%!important}.vf-desktop-nav{display:none!important}.vf-mobile-nav{display:flex!important;flex-wrap:wrap!important;justify-content:center!important;width:100%!important}}" +
                         "@media(max-width:767px){.vf-desktop-only{display:none!important}.vf-mobile-only{display:block!important}}" +
@@ -42,6 +42,7 @@ app = rx.App(
                 window.addEventListener("load", applyVfLock);
                 setTimeout(applyVfLock, 150);
                 setTimeout(applyVfLock, 600);
+                new MutationObserver(function(){ if(!document.getElementById("vf-prod-lock")) applyVfLock(); }).observe(document.documentElement, {childList:true, subtree:true});
             })();
         """),
         rx.el.link(rel="icon", type="image/png", href="/veriforensic_azure_logo.png"),
