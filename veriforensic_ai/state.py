@@ -50,6 +50,7 @@ class ForensicState(rx.State):
     gate_reviewer_comment: str = ""
     gate_error: str = ""
     pending_upload_key: str = ""
+    upload_generation: int = 0
     active_evidence_tab: str = "original"
     auto_cycle_tabs: bool = True
     search_query: str = ""
@@ -163,6 +164,7 @@ class ForensicState(rx.State):
         self.has_submitted_review = True
         self.show_review_gate = False
         self.gate_error = ""
+        self.upload_generation += 1
         return rx.clear_selected_files("forensic_image_dropzone")
 
     def set_search_query(self, val: str) -> None:
@@ -355,6 +357,8 @@ class ForensicState(rx.State):
             return
         if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
+            self.upload_generation += 1
+            yield rx.clear_selected_files("forensic_image_dropzone")
             return
         client_id = self.router.session.client_token or "anonymous"
         allowed, rate_msg = check_rate_limit(client_id)
@@ -390,6 +394,7 @@ class ForensicState(rx.State):
         staging_key = uuid.uuid4().hex
         _STAGED_UPLOADS[staging_key] = batch_items
         self.pending_upload_key, self.is_analyzing, self.error_message = staging_key, True, ""
+        self.upload_generation += 1
         self.progress_message = f"Queued {len(batch_items)} image(s) for 3-Brain + 6-Layer forensic audit..."
         yield rx.clear_selected_files("forensic_image_dropzone")
         yield ForensicState.run_background_audit
