@@ -66,6 +66,7 @@ def navbar() -> rx.Component:
                     ),
                     href="/",
                     underline="none",
+                    flex="1",
                 ),
                 rx.hstack(
                     _nav_link("Overview", "/", "home"),
@@ -77,9 +78,13 @@ def navbar() -> rx.Component:
                     margin_x="auto",
                     spacing="1",
                 ),
-                rx.link(
-                    rx.button(rx.icon(tag="upload", size=15), "Scan Image", color_scheme="blue", size="2", cursor="pointer"),
-                    href="/lab",
+                rx.flex(
+                    rx.link(
+                        rx.button(rx.icon(tag="upload", size=15), "Scan Image", color_scheme="blue", size="2", cursor="pointer"),
+                        href="/lab",
+                    ),
+                    justify="end",
+                    flex="1",
                 ),
                 justify="between",
                 width="100%",

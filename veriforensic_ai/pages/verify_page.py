@@ -21,7 +21,7 @@ def verify_page() -> rx.Component:
                     max_width="680px",
                 ),
                 spacing="3",
-                align="center", align_items="center",
+                align_items="center",
                 width="100%",
             ),
             rx.box(
@@ -108,7 +108,7 @@ def verify_page() -> rx.Component:
             padding_x="6",
             padding_y="10",
             spacing="6",
-            align="center", align_items="center",
+            align_items="center",
         ),
         footer(),
         display="flex",
