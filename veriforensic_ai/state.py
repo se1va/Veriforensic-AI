@@ -163,6 +163,7 @@ class ForensicState(rx.State):
         self.has_submitted_review = True
         self.show_review_gate = False
         self.gate_error = ""
+        return rx.clear_selected_files("forensic_image_dropzone")
 
     def set_search_query(self, val: str) -> None:
         self.search_query = val
@@ -330,6 +331,7 @@ class ForensicState(rx.State):
             return
         if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
+            yield rx.clear_selected_files("forensic_image_dropzone")
             return
         allowed, rate_msg = check_rate_limit(self.router.session.client_token or "anonymous")
         if not allowed or SITE_CONTROL.get("maintenance_mode", False):
@@ -429,12 +431,8 @@ class ForensicState(rx.State):
                 self.is_analyzing, self.progress_message = False, ""
                 self.active_evidence_tab = "original"
                 self.auto_cycle_tabs = True
-                if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
-                    self.show_review_gate = True
-            yield rx.clear_selected_files("forensic_image_dropzone")
             yield ForensicState.auto_cycle_evidence_loop
         except Exception as exc:
             print(f"Forensic pipeline error: {exc!r}")
             async with self:
-                self.is_analyzing, self.progress_message, self.error_message = False, "", "The audit could not finish. Please try again in a minute."
-            yield rx.clear_selected_files("forensic_image_dropzone")
+                self.is_analyzing, self.progress_message, self.error_message = False, "", "The audit could not finish. Please try again in a minute." 
