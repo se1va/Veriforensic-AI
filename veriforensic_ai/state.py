@@ -349,7 +349,10 @@ class ForensicState(rx.State):
         if SITE_CONTROL.get("maintenance_mode", False) or not SITE_CONTROL.get("uploads_enabled", True):
             self.error_message = "Service Notice: Public image uploads are temporarily paused by the administrator."
             return
-        if not files or self.is_analyzing:
+        if self.is_analyzing:
+            self.error_message = "Please wait: An image is currently being analyzed. You can upload the next image once the report appears."
+            return
+        if not files:
             return
         if not SITE_CONTROL.get("uploads_enabled", True):
             self.error_message = "Service Temporarily Paused: AI Vision quota reached or maintenance active. Please check back once Admin re-enables the service."
