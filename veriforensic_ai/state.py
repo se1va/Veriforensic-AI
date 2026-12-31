@@ -319,7 +319,7 @@ class ForensicState(rx.State):
             md = report.metadata_details
             self.camera_make, self.camera_model, self.software_tag = md.camera_make, md.camera_model, md.software_tag
             self.capture_timestamp, self.image_dimensions, self.color_space = md.capture_timestamp, md.image_dimensions, md.color_space
-            self.raw_exif_rows = [[k, v] for k, v in md.raw_tags.items()]
+            self.raw_exif_rows = [[k, v] for k, v in md.raw_tags.items() if k.lower() not in ("imageinfo:exif", "imageinfo:icc_profile", "imageinfo:xmp") and not str(v).startswith(("b'", "b\""))]
         self.has_report, self.active_evidence_tab = True, "original"
 
     def run_sample_demo(self, sample_type: str):
