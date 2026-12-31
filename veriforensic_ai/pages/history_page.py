@@ -58,7 +58,7 @@ def history_page() -> rx.Component:
                     placeholder="Search filename, Scan ID, or SHA-256...",
                     value=ForensicState.search_query,
                     on_change=ForensicState.set_search_query,
-                    width={"base": "100%", "md": "320px"},
+                    width={"base": "100%", "md": "280px"}, max_width="100%", flex_shrink="1",
                     size="2",
                 ),
                 direction=rx.breakpoints(initial="column", md="row"),

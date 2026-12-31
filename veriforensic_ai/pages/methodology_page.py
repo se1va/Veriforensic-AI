@@ -18,7 +18,7 @@ def _method_section(step: str, title: str, weight: str, detail: str) -> rx.Compo
             ),
             rx.text(detail, font_size="0.86rem", color="#475569", line_height="1.6"),
             spacing="2",
-            align_items="start",
+            class_name="vf-hero-center", align_items="center", text_align="center",
         ),
         padding="1.25rem",
         border_radius="14px",

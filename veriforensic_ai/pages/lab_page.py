@@ -39,7 +39,9 @@ def lab_page() -> rx.Component:
                     rx.text("Forensic Verification Lab", font_size="1.35rem", font_weight="800", color="#0F172A"),
                     rx.text("Upload an image to run 6 forensic engines and generate a Court PDF.", font_size="0.84rem", color="#64748B", class_name="vf-desktop-only"),
                     spacing="1",
-                    align_items="start",
+                    class_name="vf-hero-center",
+                    align_items="center",
+                    text_align="center",
                 ),
                 rx.spacer(),
                 rx.link(
