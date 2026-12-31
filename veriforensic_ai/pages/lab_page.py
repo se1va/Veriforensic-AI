@@ -35,6 +35,7 @@ def lab_page() -> rx.Component:
         rx.el.div(
             rx.vstack(
             rx.hstack(
+                rx.box(),
                 rx.vstack(
                     rx.text("Forensic Verification Lab", font_size="1.35rem", font_weight="800", color="#0F172A"),
                     rx.text("Upload an image to run 6 forensic engines and generate a Court PDF.", font_size="0.84rem", color="#64748B", class_name="vf-desktop-only"),
@@ -43,13 +44,12 @@ def lab_page() -> rx.Component:
                     align_items="center",
                     text_align="center",
                 ),
-                rx.spacer(),
                 rx.link(
                     rx.button(rx.icon(tag="database", size=15), "Archive", variant="soft", color_scheme="blue", size="2", cursor="pointer"),
                     href="/history",
                 ),
+                class_name="vf-nav-row",
                 width="100%",
-                align_items="center",
             ),
             upload_zone(),
             rx.cond(

@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+ARG PUBLIC_API_URL=https://onrender.com
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 REFLEX_ENV=prod \
+    PUBLIC_API_URL=$PUBLIC_API_URL REFLEX_API_URL=$PUBLIC_API_URL REFLEX_DEPLOY_URL=$PUBLIC_API_URL \
+    MALLOC_ARENA_MAX=2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+RUN apt-get update && apt-get install -y --no-install-recommends curl unzip libglib2.0-0 libgl1 caddy && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements-cloud.txt .
+RUN pip install --no-cache-dir -r requirements-cloud.txt
+COPY . .
+RUN mkdir -p /srv && reflex init && reflex export --frontend-only --no-zip \
+    && cp -r .web/build/client/. /srv/ && cp -r assets/. /srv/ \
+    && test -f /srv/index.html && test -f /srv/lab/index.html && test -f /srv/responsive.css \
+    && rm -rf .web/node_modules .web/build
+EXPOSE 7860
+CMD ["bash", "/app/start.sh"]
