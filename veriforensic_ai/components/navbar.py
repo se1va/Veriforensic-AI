@@ -1,4 +1,4 @@
-"""Mobile-Responsive Enterprise SaaS Navigation Header for VeriForensic AI."""
+"""Responsive Enterprise Navigation Header for VeriForensic AI."""
 
 import reflex as rx
 from veriforensic_ai.admin_state import AdminState
@@ -22,9 +22,8 @@ def _nav_link(label: str, href: str, icon_tag: str) -> rx.Component:
     )
 
 def navbar() -> rx.Component:
-    """Render responsive navigation across desktop and mobile viewports."""
+    """Render deterministic desktop and mobile navigation bars."""
     return rx.box(
-        rx.el.style("@media (min-width: 768px) { .vf-mobile-nav { display: none !important; } }"),
         rx.cond(
             AdminState.active_announcement != "",
             rx.center(
@@ -74,7 +73,7 @@ def navbar() -> rx.Component:
                     _nav_link("Verify PDF", "/verify", "badge-check"),
                     _nav_link("Archive", "/history", "database"),
                     _nav_link("Methodology", "/methodology", "book-open"),
-                    display=rx.breakpoints(initial="none", md="flex"),
+                    class_name="vf-desktop-nav",
                     margin_x="auto",
                     spacing="1",
                 ),
@@ -86,7 +85,6 @@ def navbar() -> rx.Component:
                 width="100%",
                 align_items="center",
             ),
-            # Compact mobile navigation bar visible on small screens
             rx.hstack(
                 _nav_link("Home", "/", "home"),
                 _nav_link("Lab", "/lab", "scan-search"),
