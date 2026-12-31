@@ -135,6 +135,28 @@ def upload_zone() -> rx.Component:
                 width="100%",
             ),
         ),
+        rx.cond(
+            rx.selected_files(UPLOAD_ID).length() > 0,
+            rx.hstack(
+                rx.icon(tag="file-check", size=16, color="#2563EB"),
+                rx.text(rx.selected_files(UPLOAD_ID).join(", "), font_size="0.82rem", font_weight="600", color="#0F172A", truncate=True, flex="1"),
+                rx.button(
+                    rx.icon(tag="play", size=14),
+                    "Analyze Now",
+                    on_click=ForensicState.handle_image_upload(rx.upload_files(upload_id=UPLOAD_ID)),
+                    color_scheme="blue",
+                    size="2",
+                    cursor="pointer",
+                ),
+                width="100%",
+                padding="0.75rem 1rem",
+                border_radius="12px",
+                background="#EFF6FF",
+                border="1px solid #93C5FD",
+                align_items="center",
+                spacing="3",
+            ),
+        ),
         rx.hstack(
             rx.text("No image handy? Try instant sample evidence:", font_size="0.8rem", font_weight="600", color="#475569"),
             rx.button(rx.icon(tag="camera", size=14), "Sample Real Photo", on_click=lambda: ForensicState.run_sample_demo("real"), variant="soft", color_scheme="green", size="1", cursor="pointer"),

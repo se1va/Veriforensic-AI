@@ -396,7 +396,7 @@ class ForensicState(rx.State):
         self.pending_upload_key, self.is_analyzing, self.error_message = staging_key, True, ""
         self.upload_generation += 1
         self.progress_message = f"Queued {len(batch_items)} image(s) for 3-Brain + 6-Layer forensic audit..."
-        yield rx.clear_selected_files("forensic_image_dropzone")
+        self.upload_generation += 1
         yield ForensicState.run_background_audit
 
     @rx.event(background=True)
