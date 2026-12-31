@@ -31,7 +31,7 @@ def analyze_frequency_spectrum(image_path: str, scan_id: str) -> AnalyzerResult:
     start_time = time.perf_counter()
     output_filename = f"{scan_id}_fft.jpg"
     output_full_path = SETTINGS.OUTPUT_DIR / output_filename
-    web_path = f"{os.getenv("PUBLIC_API_URL", "http://localhost:8000")}/{SETTINGS.UPLOAD_SUBDIR}/{output_filename}"
+    web_path = f"{os.getenv('PUBLIC_API_URL', 'http://localhost:8000')}/{SETTINGS.UPLOAD_SUBDIR}/{output_filename}"
 
     try:
         with Image.open(image_path) as img:

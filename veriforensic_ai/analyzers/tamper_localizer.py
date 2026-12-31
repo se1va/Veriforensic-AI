@@ -23,7 +23,7 @@ def localize_modifications(
     start_time = time.perf_counter()
     out_name = f"{scan_id}_marked.jpg"
     out_path = SETTINGS.OUTPUT_DIR / out_name
-    web_path = f"{os.getenv("PUBLIC_API_URL", "http://localhost:8000")}/{SETTINGS.UPLOAD_SUBDIR}/{out_name}"
+    web_path = f"{os.getenv('PUBLIC_API_URL', 'http://localhost:8000')}/{SETTINGS.UPLOAD_SUBDIR}/{out_name}"
 
     try:
         with Image.open(image_path) as img:
