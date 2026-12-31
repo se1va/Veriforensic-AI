@@ -400,6 +400,9 @@ class ForensicState(rx.State):
         yield rx.clear_selected_files("forensic_image_dropzone")
         yield ForensicState.run_background_audit
 
+    def on_audit_finished(self):
+        return rx.clear_selected_files("forensic_image_dropzone")
+
     @rx.event(background=True)
     async def run_background_audit(self) -> None:
         async with self:
@@ -430,7 +433,7 @@ class ForensicState(rx.State):
                     self._my_scans = (self._my_scans + [report.scan_id])[-30:]
                     self.load_history()
                     self.completed_scans_count += 1
-            batch_pdf_url = generate_batch_court_pdf_report(batch_reports)
+            batch_pdf_url = await asyncio.to_thread(generate_batch_court_pdf_report, batch_reports)
             async with self:
                 self.pdf_report_web_path = batch_pdf_url
             async with self:
@@ -438,8 +441,10 @@ class ForensicState(rx.State):
                 self.upload_generation += 1
                 self.active_evidence_tab = "original"
                 self.auto_cycle_tabs = True
+            yield ForensicState.on_audit_finished
             yield ForensicState.auto_cycle_evidence_loop
         except Exception as exc:
             print(f"Forensic pipeline error: {exc!r}")
             async with self:
-                self.is_analyzing, self.progress_message, self.error_message = False, "", "The audit could not finish. Please try again in a minute." 
+                self.is_analyzing, self.progress_message, self.error_message = False, "", "The audit could not finish. Please try again in a minute."
+            yield ForensicState.on_audit_finished 
