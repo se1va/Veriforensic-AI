@@ -26,10 +26,10 @@ app = rx.App(
     ],
 )
 
-app.add_page(landing_page, route="/", title="VeriForensic AI | Enterprise Digital Media Forensics", on_load=[ForensicState.on_mount_refresh, AdminState.refresh_admin_data])
-app.add_page(lab_page, route="/lab", title="Forensic Verification Lab | VeriForensic AI", on_load=[ForensicState.on_mount_refresh, AdminState.refresh_admin_data])
-app.add_page(verify_page, route="/verify", title="Verify Certificate | VeriForensic AI", on_load=[ForensicState.on_mount_refresh, AdminState.refresh_admin_data])
-app.add_page(history_page, route="/history", title="Audit Archive | VeriForensic AI", on_load=[ForensicState.on_mount_refresh, AdminState.refresh_admin_data])
-app.add_page(history_page, route="/archive", title="Audit Archive | VeriForensic AI", on_load=[ForensicState.on_mount_refresh, AdminState.refresh_admin_data])
-app.add_page(methodology_page, route="/methodology", title="Forensic Methodology | VeriForensic AI", on_load=[ForensicState.on_mount_refresh, AdminState.refresh_admin_data])
-app.add_page(admin_page, route="/admin", title="Admin Console | VeriForensic AI", on_load=[AdminState.refresh_admin_data, ForensicState.on_mount_refresh])
+app.add_page(landing_page, route="/", title="VeriForensic AI | Enterprise Digital Media Forensics", on_load=[ForensicState.load_history, AdminState.refresh_admin_data])
+app.add_page(lab_page, route="/lab", title="Forensic Verification Lab | VeriForensic AI", on_load=[ForensicState.load_history, AdminState.refresh_admin_data])
+app.add_page(verify_page, route="/verify", title="Verify Certificate | VeriForensic AI", on_load=[ForensicState.load_history, AdminState.refresh_admin_data])
+app.add_page(history_page, route="/history", title="Audit Archive | VeriForensic AI", on_load=[ForensicState.load_history, AdminState.refresh_admin_data])
+app.add_page(history_page, route="/archive", title="Audit Archive | VeriForensic AI", on_load=[ForensicState.load_history, AdminState.refresh_admin_data])
+app.add_page(methodology_page, route="/methodology", title="Forensic Methodology | VeriForensic AI", on_load=[ForensicState.load_history, AdminState.refresh_admin_data])
+app.add_page(admin_page, route="/admin", title="Admin Console | VeriForensic AI", on_load=[AdminState.refresh_admin_data, ForensicState.load_history])
