@@ -118,7 +118,7 @@ def upload_zone() -> rx.Component:
                     align_items="center",
                     margin_x="auto",
                     width="100%",
-                    padding_y="7",
+                    padding_y={"base": "5", "md": "7"},
                     padding_x="4",
                 ),
                 width="100%",

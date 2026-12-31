@@ -74,17 +74,10 @@ def _configure_backend_api(api: Starlette) -> Starlette:
 app = rx.App(
     head_components=[
         rx.el.style("""
-            #forensic_image_dropzone, .rx-Upload {
-                width: 100% !important;
-                display: block !important;
-            }
-            #forensic_image_dropzone > div, .rx-Upload > div {
-                width: 100% !important;
-                display: flex !important;
-                flex-direction: column !important;
-                align-items: center !important;
-                justify-content: center !important;
-            }
+            html, body { max-width: 100vw !important; overflow-x: hidden !important; }
+            *, *::before, *::after { box-sizing: border-box !important; }
+            #forensic_image_dropzone, .rx-Upload { width: 100% !important; max-width: 100% !important; display: block !important; }
+            #forensic_image_dropzone > div, .rx-Upload > div { width: 100% !important; max-width: 100% !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; }
         """),
         rx.el.link(rel="icon", type="image/png", href="/veriforensic_azure_logo.png"),
     ],

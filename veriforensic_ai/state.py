@@ -46,6 +46,7 @@ class ForensicState(rx.State):
     active_evidence_tab: str = "original"
     auto_cycle_tabs: bool = True
     search_query: str = ""
+    verify_query: str = ""
 
     scan_id: str = ""
     original_filename: str = ""
@@ -155,6 +156,16 @@ class ForensicState(rx.State):
 
     def set_search_query(self, val: str) -> None:
         self.search_query = val
+
+    def set_verify_query(self, val: str) -> None:
+        self.verify_query = val
+
+    @rx.var
+    def verified_certificate_matches(self) -> List[Dict[str, str]]:
+        q = self.verify_query.strip().lower()
+        if not q:
+            return []
+        return [i for i in self.recent_scans if q == i["scan_id"].lower() or q == i["sha256"].lower() or (len(q) >= 8 and q in i["sha256"].lower())]
 
 
     def select_evidence_tab_manual(self, tab_key: str) -> None:

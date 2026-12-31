@@ -29,17 +29,17 @@ def verify_page() -> rx.Component:
                     rx.hstack(
                         rx.input(
                             placeholder="Paste Audit ID or SHA-256 Fingerprint...",
-                            value=ForensicState.search_query,
-                            on_change=ForensicState.set_search_query,
+                            value=ForensicState.verify_query,
+                            on_change=ForensicState.set_verify_query,
                             size="3",
                             width="100%",
                         ),
                         width="100%",
                     ),
                     rx.cond(
-                        ForensicState.search_query != "",
+                        ForensicState.verify_query != "",
                         rx.cond(
-                            ForensicState.filtered_scans.length() > 0,
+                            ForensicState.verified_certificate_matches.length() > 0,
                             rx.vstack(
                                 rx.callout(
                                     "VERIFIED AUTHENTIC RECORD: Matching forensic examination found in official ledger.",
@@ -49,7 +49,7 @@ def verify_page() -> rx.Component:
                                     width="100%",
                                 ),
                                 rx.foreach(
-                                    ForensicState.filtered_scans,
+                                    ForensicState.verified_certificate_matches,
                                     lambda rec: rx.box(
                                         rx.vstack(
                                             rx.hstack(

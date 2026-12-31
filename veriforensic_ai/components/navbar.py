@@ -58,7 +58,7 @@ def navbar() -> rx.Component:
                         ),
                         rx.vstack(
                             rx.text(SETTINGS.APP_NAME, font_size="1.1rem", font_weight="800", color="#0F172A"),
-                            rx.text("Digital Media Forensics", font_size="0.7rem", color="#64748B"),
+                            rx.text("Digital Media Forensics", font_size="0.7rem", color="#64748B", display={"base": "none", "sm": "block"}),
                             spacing="0",
                             align_items="start",
                         ),
@@ -102,7 +102,7 @@ def navbar() -> rx.Component:
             width="100%",
             max_width="1320px",
             margin="0 auto",
-            padding_x="6",
+            padding_x={"base": "3", "md": "6"},
             padding_y="3",
             spacing="2",
         ),

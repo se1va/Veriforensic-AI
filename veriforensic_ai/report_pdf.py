@@ -190,7 +190,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
                 cv2.imwrite(heat_src, overlay)
         if orig_src:
             story.append(Spacer(1, 10))
-            story.append(Paragraph("<font size=11 color=#1E3A8A><b>6. VISUAL EVIDENCE &amp; FORENSIC LAYER EXHIBIT</b></font>", styles["body"]))
+            story.append(Paragraph(f"<font size=11 color=#1E3A8A><b>{'6' if has_sec5 else '5'}. VISUAL EVIDENCE &amp; FORENSIC LAYER EXHIBIT</b></font>", styles["body"]))
             story.append(Spacer(1, 6))
             img_cells = [[
                 RLImage(orig_src, width=220, height=165, kind="proportional"),
