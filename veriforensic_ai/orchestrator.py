@@ -62,7 +62,7 @@ def _to_data_url(web_or_disk_path: str, fallback_disk_path: str) -> str:
         return str(web_or_disk_path)
     fname = os.path.basename(web_or_disk_path) if web_or_disk_path else ""
     stripped = web_or_disk_path.lstrip("/") if web_or_disk_path else ""
-    for cand in [web_or_disk_path, stripped, f"assets/generated/{fname}" if fname else "", f"uploaded_files/generated/{fname}" if fname else "", f"uploaded_files/forensic_runs/{fname}" if fname else "", f"assets/forensic_runs/{fname}" if fname else "", f"assets/{stripped}" if stripped else "", f"uploaded_files/{stripped}" if stripped else "", fallback_disk_path]:
+    for cand in [str(SETTINGS.OUTPUT_DIR / fname) if fname else "", web_or_disk_path, stripped, f"assets/generated/{fname}" if fname else "", f"uploaded_files/generated/{fname}" if fname else "", f"uploaded_files/forensic_runs/{fname}" if fname else "", f"assets/forensic_runs/{fname}" if fname else "", f"assets/{stripped}" if stripped else "", f"uploaded_files/{stripped}" if stripped else "", fallback_disk_path]:
         if cand and os.path.isfile(cand):
             try:
                 with Image.open(cand) as im:

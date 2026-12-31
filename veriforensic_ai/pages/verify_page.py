@@ -9,7 +9,8 @@ def verify_page() -> rx.Component:
     """Render the public certificate & SHA-256 authenticity verification portal."""
     return rx.box(
         navbar(),
-        rx.vstack(
+        rx.el.div(
+            rx.vstack(
             rx.vstack(
                 rx.badge("OFFICIAL CERTIFICATE VERIFICATION", color_scheme="blue", variant="soft", radius="full"),
                 rx.heading("Verify Forensic Dossier & SHA-256 Hash", size="7", font_weight="800", color="#0F172A", text_align="center"),
@@ -104,11 +105,11 @@ def verify_page() -> rx.Component:
             ),
             width="100%",
             max_width="1100px",
-            margin="0 auto",
-            padding_x="1.5rem",
             padding_y="2.5rem",
             spacing="6",
             align_items="center",
+        ),
+            class_name="vf-shell",
         ),
         footer(),
         display="flex",

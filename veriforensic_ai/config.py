@@ -20,7 +20,7 @@ class ForensicConfig:
     BASE_DIR: Path = Path(__file__).resolve().parent.parent
     ASSETS_DIR: Path = BASE_DIR / "assets"
     UPLOAD_SUBDIR: str = "forensic_runs"
-    OUTPUT_DIR: Path = BASE_DIR / "uploaded_files" / UPLOAD_SUBDIR
+    OUTPUT_DIR: Path = BASE_DIR / ".vf_runs"
 
     MAX_FILE_SIZE_BYTES: int = 30 * 1024 * 1024
     ALLOWED_EXTENSIONS: FrozenSet[str] = frozenset({".jpg", ".jpeg", ".png", ".webp"})

@@ -9,7 +9,8 @@ def admin_page() -> rx.Component:
     """Render full-control Admin Command Center with hidden passwords + eye toggles."""
     return rx.box(
         navbar(),
-        rx.cond(
+        rx.el.div(
+            rx.cond(
             AdminState.is_authenticated,
             rx.vstack(
                 rx.flex(
@@ -198,8 +199,8 @@ def admin_page() -> rx.Component:
                 ),
                 width="100%",
                 max_width="1320px",
-                margin="0 auto",
-                padding="1.5rem",
+                
+                padding_y="1.5rem",
                 spacing="6",
             ),
             rx.center(
@@ -232,6 +233,8 @@ def admin_page() -> rx.Component:
                 padding_x="1rem",
                 width="100%",
             ),
+        ),
+            class_name="vf-shell",
         ),
         min_height="100vh",
         background="#F8FAFC",

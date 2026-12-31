@@ -34,7 +34,8 @@ def landing_page() -> rx.Component:
     """Render the institutional Light SaaS Blue overview & landing page."""
     return rx.box(
         navbar(),
-        rx.vstack(
+        rx.el.div(
+            rx.vstack(
             rx.vstack(
                 rx.badge("ENTERPRISE DIGITAL MEDIA FORENSICS", color_scheme="blue", variant="soft", size="2", radius="full"),
                 rx.heading(
@@ -65,6 +66,8 @@ def landing_page() -> rx.Component:
                     ),
                     spacing="3",
                     padding_top="0.5rem",
+                    wrap="wrap",
+                    justify="center",
                 ),
                 spacing="4",
                 align_items="center",
@@ -85,10 +88,10 @@ def landing_page() -> rx.Component:
             review_section(),
             width="100%",
             max_width="1260px",
-            margin="0 auto",
-            padding_x="1.5rem",
             padding_bottom="3rem",
             spacing="6",
+        ),
+            class_name="vf-shell",
         ),
         footer(),
         min_height="100vh",

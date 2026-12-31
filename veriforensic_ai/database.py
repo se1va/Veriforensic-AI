@@ -6,6 +6,7 @@ and seamless portability between local SQLite and production PostgreSQL.
 """
 
 import json
+import os
 from dataclasses import asdict
 from typing import List, Optional
 
@@ -20,7 +21,10 @@ from veriforensic_ai.schemas import (
 )
 
 DATABASE_URL = f"sqlite:///{SETTINGS.BASE_DIR / 'reflex.db'}"
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+_EXT = os.getenv("DATABASE_URL", "").strip()
+if _EXT:
+    DATABASE_URL = _EXT.replace("postgres://", "postgresql://", 1).replace("postgresql://", "postgresql+psycopg://", 1)
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {})
 
 class ForensicScanRecord(SQLModel, table=True):
     """Persistent database table storing completed image forensic audits."""
@@ -98,14 +102,11 @@ class ForensicRepository:
     @staticmethod
     def get_recent_scans(limit: int = 12) -> List[ForensicScanRecord]:
         """Retrieve the most recent forensic audits ordered newest first."""
+        R = ForensicScanRecord
         init_database()
+        q = select(R.scan_id, R.original_filename, R.sha256_hash, R.verdict, R.overall_fake_score, R.created_at_utc)
         with Session(engine) as session:
-            statement = (
-                select(ForensicScanRecord)
-                .order_by(ForensicScanRecord.id.desc())
-                .limit(limit)
-            )
-            return list(session.exec(statement).all())
+            return list(session.exec(q.order_by(R.id.desc()).limit(limit)).all())
 
     @staticmethod
     def _summaries(where) -> list:
@@ -225,12 +226,12 @@ class AdminRepository:
     def get_metrics() -> dict:
         init_database()
         with Session(engine) as session:
-            scans = list(session.exec(select(ForensicScanRecord)).all())
+            verdicts = list(session.exec(select(ForensicScanRecord.verdict)).all())
             reviews = list(session.exec(select(CustomerReviewRecord)).all())
-            fake_cnt = sum(1 for s in scans if "FAKE" in s.verdict)
-            real_cnt = sum(1 for s in scans if "REAL" in s.verdict)
+            fake_cnt = sum(1 for v in verdicts if "FAKE" in v)
+            real_cnt = sum(1 for v in verdicts if "REAL" in v)
             return {
-                "total_scans": len(scans),
+                "total_scans": len(verdicts),
                 "fake_scans": fake_cnt,
                 "real_scans": real_cnt,
                 "total_reviews": len(reviews),
@@ -246,14 +247,24 @@ class AdminCredentialRecord(SQLModel, table=True):
     password_salt: str
     password_hash: str
 
+_ENV_SYNCED = False
+
 def get_or_create_admin_account() -> AdminCredentialRecord:
     """Ensure the primary admin account (Anamaht) exists in the database."""
     from veriforensic_ai.admin_security import DEFAULT_ADMIN_PASSWORD, DEFAULT_ADMIN_USERNAME, hash_password
 
+    global _ENV_SYNCED
     init_database()
     with Session(engine) as session:
         existing = session.exec(select(AdminCredentialRecord)).first()
         if existing:
+            if not _ENV_SYNCED and os.getenv("ADMIN_PASSWORD"):
+                existing.username = DEFAULT_ADMIN_USERNAME
+                existing.password_salt, existing.password_hash = hash_password(DEFAULT_ADMIN_PASSWORD)
+                session.add(existing)
+                session.commit()
+                session.refresh(existing)
+            _ENV_SYNCED = True
             return existing
         salt_hex, hash_hex = hash_password(DEFAULT_ADMIN_PASSWORD)
         admin = AdminCredentialRecord(username=DEFAULT_ADMIN_USERNAME, password_salt=salt_hex, password_hash=hash_hex)

@@ -8,6 +8,7 @@ def _block_spam_and_html(text: str, max_len: int = 280) -> str:
 import os
 """Reactive Application State & Concurrency Controller for VeriForensic AI."""
 
+import asyncio
 import uuid
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -27,6 +28,8 @@ from veriforensic_ai.samples import generate_sample_evidence
 from veriforensic_ai.security import check_rate_limit, cleanup_expired_artifacts, sanitize_filename, validate_image_binary
 
 _STAGED_UPLOADS: Dict[str, Tuple[bytes, str]] = {}
+_AUDIT_SLOT = asyncio.Semaphore(1)
+_MAX_BATCH_BYTES = 40 * 1024 * 1024
 
 def _row(r) -> Dict[str, str]:
     return {"scan_id": r.scan_id, "filename": r.original_filename, "sha256": r.sha256_hash, "verdict": r.verdict,
@@ -202,6 +205,12 @@ class ForensicState(rx.State):
             return
         fname = os.path.basename(self.pdf_report_web_path)
         fpath = SETTINGS.OUTPUT_DIR / fname
+        if not fpath.exists():
+            report = ForensicRepository.get_report_by_scan_id(self.scan_id)
+            if report:
+                generate_court_pdf_report(report)
+                fpath = SETTINGS.OUTPUT_DIR / f"VeriForensic_Dossier_{report.scan_id}.pdf"
+                fname = fpath.name
         if fpath.exists():
             return rx.download(data=fpath.read_bytes(), filename=fname)
 
@@ -247,8 +256,8 @@ class ForensicState(rx.State):
                     return round(float(v), 2)
                 except Exception:
                     return 0.0
-            self.brain1_score, self.brain1_detail = _b_val("brain1"), "Swin-384 High-Resolution Optical Structure Audit"
-            self.brain2_score, self.brain2_detail = _b_val("brain2"), "SMOGY Photorealistic Synthesis & Lighting Audit" 
+            self.brain1_score, self.brain1_detail = _b_val("brain1"), "Not scored: detector unavailable" if "brain1" not in sc_d else "Swin-384 High-Resolution Optical Structure Audit"
+            self.brain2_score, self.brain2_detail = _b_val("brain2"), "Not scored: detector unavailable" if "brain2" not in sc_d else "SMOGY Photorealistic Synthesis & Lighting Audit" 
             ai_sum = (report.ai_result.summary if report.ai_result else "") or ""
             gem_findings = [f for f in (report.ai_result.findings if report.ai_result else []) if f[:2] in ("1.", "2.", "3.", "4.", "5.") or "Check:" in f or "Conclusion:" in f]
             if "Groq Vision Audit:" in ai_sum:
@@ -261,7 +270,7 @@ class ForensicState(rx.State):
                 self.gemini_verifier_active = False
                 self.gemini_verifier_report = ""
                 self.gemini_verifier_clues = []
-            self.brain3_score, self.brain3_detail = _b_val("brain3"), "SigLIP Generative Diffusion & Watermark Audit"
+            self.brain3_score, self.brain3_detail = _b_val("brain3"), "Not scored: detector unavailable" if "brain3" not in sc_d else "SigLIP Generative Diffusion & Watermark Audit"
         if report.gradcam_result:
             self.gradcam_summary = report.gradcam_result.summary
             gc_items = list(report.gradcam_result.findings or [])
@@ -322,6 +331,10 @@ class ForensicState(rx.State):
         if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
             return
+        allowed, rate_msg = check_rate_limit(self.router.session.client_token or "anonymous")
+        if not allowed or SITE_CONTROL.get("maintenance_mode", False):
+            self.error_message = rate_msg if not allowed else "Uploads are paused for maintenance."
+            return
         raw_bytes, filename = generate_sample_evidence(sample_type)
         staging_key = uuid.uuid4().hex
         _STAGED_UPLOADS[staging_key] = (raw_bytes, filename)
@@ -351,6 +364,7 @@ class ForensicState(rx.State):
             self.error_message = f"Batch limit exceeded: Admin allows up to {max_batch} image(s) per upload."
             return
         batch_items = []
+        batch_bytes = 0
         for upload_file in files:
             filename = sanitize_filename(upload_file.filename or "evidence_image.jpg")
             ext = Path(filename).suffix.lower()
@@ -358,6 +372,10 @@ class ForensicState(rx.State):
                 self.error_message = f"Unsupported format '{ext}'. Upload JPG, PNG, or WEBP imagery."
                 return
             file_bytes = await upload_file.read()
+            batch_bytes += len(file_bytes)
+            if batch_bytes > _MAX_BATCH_BYTES:
+                self.error_message = "Batch too large: keep the total under 40 MB."
+                return
             is_ok, sec_msg = validate_image_binary(file_bytes, ext)
             if not is_ok:
                 self.error_message = sec_msg
@@ -388,20 +406,14 @@ class ForensicState(rx.State):
         total = len(items)
         try:
             batch_reports = []
-            import asyncio
             for idx, (raw_bytes, filename) in enumerate(items, start=1):
                 if idx > 1:
                     await asyncio.sleep(1.5)
                 async with self:
                     self.progress_message = f"Scanning image {idx} of {total}: {filename}..."
-                report = await run_full_forensic_audit(file_bytes=raw_bytes, original_filename=filename)
-                if (report.ai_result and report.ai_result.sub_details and report.ai_result.sub_details.get("groq_rate_limited")):
-                    async with self:
-                        self.progress_message = f"Deep forensic verification in progress for Image {idx} of {total} ({filename})..."
-                    await asyncio.sleep(62)
+                async with _AUDIT_SLOT:
                     report = await run_full_forensic_audit(file_bytes=raw_bytes, original_filename=filename)
-
-                generate_court_pdf_report(report)
+                    await asyncio.to_thread(generate_court_pdf_report, report)
                 cleanup_expired_artifacts(max_age_hours=24)
                 ForensicRepository.save_report(report)
                 batch_reports.append(report)
@@ -419,5 +431,6 @@ class ForensicState(rx.State):
                 self.auto_cycle_tabs = True
             yield ForensicState.auto_cycle_evidence_loop
         except Exception as exc:
+            print(f"Forensic pipeline error: {exc!r}")
             async with self:
-                self.is_analyzing, self.progress_message, self.error_message = False, "", f"Forensic pipeline error: {str(exc)}"
+                self.is_analyzing, self.progress_message, self.error_message = False, "", "The audit could not finish. Please try again in a minute."

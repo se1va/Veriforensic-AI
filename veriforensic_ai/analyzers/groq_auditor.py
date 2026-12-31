@@ -59,7 +59,7 @@ def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, Any] |
 
     try:
         from groq import Groq
-        client = Groq(api_key=groq_key)
+        client = Groq(api_key=groq_key, timeout=30, max_retries=1)
         all_models = [m.id for m in client.models.list().data]
         vision_candidates = ("qwen/qwen3.8-27b", "meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct", "llama-3.2-90b-vision-preview", "llama-3.2-11b-vision-preview")
         vision_model = next((m for m in vision_candidates if m in all_models), "")

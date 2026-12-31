@@ -32,7 +32,8 @@ def lab_page() -> rx.Component:
     """Render Desktop command center and organized 3-tab Mobile explorer."""
     return rx.box(
         navbar(),
-        rx.vstack(
+        rx.el.div(
+            rx.vstack(
             rx.hstack(
                 rx.vstack(
                     rx.text("Forensic Verification Lab", font_size="1.35rem", font_weight="800", color="#0F172A"),
@@ -113,11 +114,11 @@ def lab_page() -> rx.Component:
                 ),
             ),
             width="100%",
-            class_name="vf-page-wrap", max_width="1320px",
-            margin="0 auto",
-            padding_x={"base": "0.75rem", "md": "1.5rem"},
+            max_width="1320px",
             padding_y={"base": "1rem", "md": "1.5rem"},
             spacing="5",
+        ),
+            class_name="vf-shell",
         ),
         min_height="100vh",
         background="#F8FAFC",

@@ -3,10 +3,9 @@ __pycache__/
 *.pyc
 .git/
 .web/
+.env
 reflex.db
 uploaded_files/
-
-.env
-uploaded_files
-.web
-.git
+.vf_runs/
+assets/forensic_runs/
+assets/custom_samples/

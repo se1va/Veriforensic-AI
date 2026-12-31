@@ -90,7 +90,7 @@ def _fuse_brain_scores(sub_scores: Dict[str, float], weights_used: Dict[str, flo
 def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
     from huggingface_hub import InferenceClient
     start_time = time.perf_counter()
-    client = InferenceClient(provider="hf-inference", token=hf_token)
+    client = InferenceClient(provider="hf-inference", token=hf_token, timeout=20)
     sub_scores: Dict[str, float] = {}
     sub_details: Dict[str, str] = {}
     weights_used: Dict[str, float] = {}
@@ -124,9 +124,10 @@ def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
                     scored = True
                     break
                 except Exception as err:
-                    last_err = str(err)[:45]
+                    last_err = "rate limited" if "429" in str(err) else "service unavailable"
+                    print(f"HF {model_id}: {err}")
             if not scored:
-                sub_details[key] = f"Cloud fallback ({last_err})"
+                sub_details[key] = f"Not scored: detector {last_err}"
     finally:
         if crop_path and os.path.exists(crop_path):
             try:
@@ -169,6 +170,9 @@ def analyze_with_ai_classifier(image_path: str) -> AnalyzerResult:
     hf_token = os.getenv("HF_API_TOKEN", "").strip()
     if hf_token:
         return _run_cloud_hf_api(image_path, hf_token)
+    from importlib.util import find_spec
+    if find_spec("torch") is None:
+        return AnalyzerResult("3-Brain Cloud AI", 50.0, 0.0, "AI detectors not configured; no AI assessment was made.")
     import torch
     start_time = time.perf_counter()
     try:

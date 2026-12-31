@@ -35,7 +35,7 @@ class AdminState(rx.State):
     sample_status_msg: str = ""
 
     async def upload_custom_sample(self, slot: str, files: List[rx.UploadFile]):
-        if not self.is_authenticated or not files:
+        if not self.is_authenticated or not files or slot not in ("real", "ai", "edited"):
             return
         import os, io
         from PIL import Image
@@ -50,7 +50,7 @@ class AdminState(rx.State):
         self.sample_status_msg = f"Updated {labels.get(slot, slot)} successfully!"
 
     def reset_custom_sample(self, slot: str):
-        if not self.is_authenticated:
+        if not self.is_authenticated or slot not in ("real", "ai", "edited"):
             return
         import os
         p = os.path.join("assets", "custom_samples", f"sample_{slot}.jpg")

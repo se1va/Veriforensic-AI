@@ -4,6 +4,7 @@ huggingface-hub
 numpy
 opencv-python-headless
 pillow
+psycopg[binary]
 pypdf
 reflex[db]
 reportlab

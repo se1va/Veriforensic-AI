@@ -84,7 +84,6 @@ def _review_gate_card() -> rx.Component:
 def upload_zone() -> rx.Component:
     """Render the clean white & cobalt-blue evidence submission card."""
     return rx.vstack(
-        rx.el.style("#forensic_image_dropzone, #forensic_image_dropzone > div { width: 100% !important; max-width: 100% !important; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; text-align: center !important; }"),
         _review_gate_card(),
         rx.upload(
             rx.center(

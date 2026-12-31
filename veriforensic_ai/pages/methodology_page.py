@@ -33,7 +33,8 @@ def methodology_page() -> rx.Component:
     """Render institutional documentation for legal and technical reviewers."""
     return rx.box(
         navbar(),
-        rx.vstack(
+        rx.el.div(
+            rx.vstack(
             rx.vstack(
                 rx.badge("TECHNICAL & EVIDENTIARY SPECIFICATION", color_scheme="blue", variant="soft"),
                 rx.heading("6-Layer Digital Image Forensics Pipeline", size="7", font_weight="800", color="#0F172A"),
@@ -59,10 +60,10 @@ def methodology_page() -> rx.Component:
             ),
             width="100%",
             max_width="1100px",
-            margin="0 auto",
-            padding_x="1.5rem",
             padding_y="1.5rem",
             spacing="6",
+        ),
+            class_name="vf-shell",
         ),
         min_height="100vh",
         background="#F8FAFC",

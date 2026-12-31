@@ -13,7 +13,7 @@ def _scan_card(item: dict) -> rx.Component:
                 rx.spacer(),
                 rx.text(item["score"], font_size="0.9rem", font_weight="800", color="#0F172A"),
                 width="100%",
-                class_name="vf-hero-center", align_items="center",
+                align_items="center",
             ),
             rx.text(item["filename"], font_size="0.92rem", font_weight="700", color="#0F172A", truncate=True),
             rx.text(f"Scan ID: {item['scan_id']}  •  {item['timestamp']}", font_size="0.74rem", color="#64748B"),
@@ -45,7 +45,8 @@ def history_page() -> rx.Component:
     """Render the persistent forensic audit archive with SHA-256 search."""
     return rx.box(
         navbar(),
-        rx.vstack(
+        rx.el.div(
+            rx.vstack(
             rx.flex(
                 rx.vstack(
                     rx.text("Forensic Audit Archive", font_size="1.45rem", font_weight="800", color="#0F172A"),
@@ -89,11 +90,11 @@ def history_page() -> rx.Component:
                 ),
             ),
             width="100%",
-            class_name="vf-page-wrap", max_width="1320px",
-            margin="0 auto",
-            padding_x="1.5rem",
+            max_width="1320px",
             padding_y="1.5rem",
             spacing="6",
+        ),
+            class_name="vf-shell",
         ),
         min_height="100vh",
         background="#F8FAFC",

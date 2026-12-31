@@ -12,12 +12,13 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 
-DEFAULT_ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
+DEFAULT_ADMIN_USERNAME = (os.getenv("ADMIN_USERNAME") or "admin").strip()
 DEFAULT_ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD") or os.urandom(24).hex()
 
 _FAILED_LOGINS: Dict[str, Deque[float]] = defaultdict(deque)
 _LOCKOUT_WINDOW = 900.0  # 15 minutes
 _MAX_ATTEMPTS = 5
+_ALL_FAILS: Deque[float] = deque()
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Attach hardened institutional security headers to every HTTP response."""
@@ -39,6 +40,10 @@ def hash_password(plain_password: str, salt_hex: str | None = None) -> Tuple[str
 def check_bruteforce_lockout(client_key: str) -> Tuple[bool, str]:
     """Check whether client session is temporarily locked out due to failed logins."""
     now = time.monotonic()
+    while _ALL_FAILS and (now - _ALL_FAILS[0]) > _LOCKOUT_WINDOW:
+        _ALL_FAILS.popleft()
+    if len(_ALL_FAILS) >= 30:
+        return False, "Security Lockout: Too many failed attempts. Locked for 15 minutes."
     attempts = _FAILED_LOGINS[client_key]
     while attempts and (now - attempts[0]) > _LOCKOUT_WINDOW:
         attempts.popleft()
@@ -68,6 +73,7 @@ def verify_credentials_constant_time(
         return True, "Authenticated"
 
     _FAILED_LOGINS[client_key].append(time.monotonic())
+    _ALL_FAILS.append(time.monotonic())
     rem = _MAX_ATTEMPTS - len(_FAILED_LOGINS[client_key])
     return False, f"Invalid admin username or password. {rem} attempt(s) left before lockout."
 
