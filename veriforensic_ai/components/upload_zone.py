@@ -125,7 +125,6 @@ def upload_zone() -> rx.Component:
             id=UPLOAD_ID,
             accept={"image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"], "image/webp": [".webp"]},
             max_files=AdminState.max_batch_files_str.to(int),
-            disabled=ForensicState.is_analyzing,
             on_drop=ForensicState.handle_image_upload(rx.upload_files(upload_id=UPLOAD_ID)),
             border="2px dashed #93C5FD",
             border_radius="16px",

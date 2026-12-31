@@ -429,8 +429,10 @@ class ForensicState(rx.State):
                 self.is_analyzing, self.progress_message = False, ""
                 self.active_evidence_tab = "original"
                 self.auto_cycle_tabs = True
+            yield rx.clear_selected_files("forensic_image_dropzone")
             yield ForensicState.auto_cycle_evidence_loop
         except Exception as exc:
             print(f"Forensic pipeline error: {exc!r}")
             async with self:
                 self.is_analyzing, self.progress_message, self.error_message = False, "", "The audit could not finish. Please try again in a minute."
+            yield rx.clear_selected_files("forensic_image_dropzone")
