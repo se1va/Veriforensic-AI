@@ -429,6 +429,8 @@ class ForensicState(rx.State):
                 self.is_analyzing, self.progress_message = False, ""
                 self.active_evidence_tab = "original"
                 self.auto_cycle_tabs = True
+                if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
+                    self.show_review_gate = True
             yield rx.clear_selected_files("forensic_image_dropzone")
             yield ForensicState.auto_cycle_evidence_loop
         except Exception as exc:
