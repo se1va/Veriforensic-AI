@@ -5,6 +5,6 @@ WORKDIR /app
 COPY requirements-cloud.txt .
 RUN pip install --no-cache-dir -r requirements-cloud.txt
 COPY . .
-RUN mkdir -p /app/uploaded_files/forensic_runs /srv && reflex init && reflex export --frontend-only --no-zip && cp -r .web/build/client/* /srv/ && rm -rf .web
+RUN mkdir -p /app/uploaded_files/forensic_runs /srv && reflex init && cp -r assets/* /srv/ 2>/dev/null || true && reflex export --frontend-only --no-zip && cp -r .web/build/client/* /srv/ && rm -rf .web
 EXPOSE 7860
 CMD ["sh", "-c", "caddy start --config /app/Caddyfile && exec reflex run --env prod --backend-only --backend-host 127.0.0.1 --backend-port 8000"]
