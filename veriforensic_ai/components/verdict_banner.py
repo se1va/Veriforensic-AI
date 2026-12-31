@@ -122,6 +122,7 @@ def verdict_banner() -> rx.Component:
             border_radius="14px",
             background="#EFF6FF",
             border="1px solid #BFDBFE",
+            class_name="vf-desktop-only",
             width="100%",
         ),
         rx.grid(
@@ -132,6 +133,7 @@ def verdict_banner() -> rx.Component:
             _signal_card("EXIF Provenance", ForensicState.meta_score, ForensicState.meta_summary, "file-code"),
             columns=rx.breakpoints(initial="1", sm="2", lg="5"),
             spacing="3",
+            class_name="vf-desktop-only",
             width="100%",
         ),
         spacing="4",
