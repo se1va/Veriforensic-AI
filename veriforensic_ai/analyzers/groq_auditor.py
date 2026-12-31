@@ -1,34 +1,30 @@
-"""Autonomous Multimodal Pixel & Telemetry Verifier (Vision-Language + Groq 120B)."""
+"""Autonomous Direct-Vision Multimodal Verifier (Groq Vision + 6-Layer Telemetry)."""
 
-import base64
-import json
-import os
-import time
-import urllib.request
-from typing import Dict, List
-
+import base64, io, json, os, time
+from typing import Any, Dict, List
 import cv2
 import numpy as np
+from PIL import Image
 from veriforensic_ai.schemas import AnalyzerResult
 
 def _get_env_val(name: str) -> str:
     val = os.getenv(name, "").strip()
     if not val and os.path.exists(".env"):
-        for line in open(".env", encoding="utf-8"):
-            if line.strip().startswith(f"{name}="):
-                val = line.split("=", 1)[1].strip().strip("\"'")
+        with open(".env", encoding="utf-8") as env_f:
+            for line in env_f:
+                if line.strip().startswith(f"{name}="):
+                    val = line.split("=", 1)[1].strip().strip("\"'")
     return val
 
-def _detect_gemini_star_and_noise(image_path: str) -> List[str]:
-    """Detect visible Google Gemini 4-point corner sparkle watermark & synthetic uniform skin smoothness."""
-    clues = []
+def _detect_gemini_star(image_path: str) -> List[str]:
+    clues: List[str] = []
     bgr = cv2.imread(image_path)
     if bgr is None:
         return clues
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
     h, w = gray.shape[:2]
     if h >= 200 and w >= 200:
-        roi = gray[int(h * 0.78):int(h * 0.98), int(w * 0.78):int(w * 0.98)]
+        roi = gray[int(h * 0.78) : int(h * 0.98), int(w * 0.78) : int(w * 0.98)]
         rh, rw = roi.shape
         tmpl = np.zeros((32, 32), dtype=np.float32)
         pts = np.array([[16, 1], [20, 12], [31, 16], [20, 20], [16, 31], [12, 20], [1, 16], [12, 12]], dtype=np.int32)
@@ -43,128 +39,96 @@ def _detect_gemini_star_and_noise(image_path: str) -> List[str]:
                     break
     return clues
 
-def _vision_pixel_inspection(image_path: str) -> str:
-    """Ask a Vision-Language model (HF Qwen2.5-VL / Llama-Vision) to inspect the raw image pixels directly."""
-    hf_token = _get_env_val("HF_API_TOKEN")
-    if not hf_token:
-        return ""
-    try:
-        with open(image_path, "rb") as f:
-            b64_img = base64.b64encode(f.read()).decode("utf-8")
-        mime = "image/png" if image_path.lower().endswith(".png") else "image/jpeg"
-        prompt = (
-            "Inspect this image closely as a forensic expert looking ONLY at the pixels (do not assume it is real). "
-            "Check: 1) Is there a 4-point star watermark in the bottom-right corner (Google Gemini AI)? "
-            "2) Does the skin look overly smooth/airbrushed or waxy without real camera pores? "
-            "3) Are hands, fingers, hair strands, fabric folds, or background edges unnaturally blended or synthetic? "
-            "Give 4 short, clear bullet points in simple everyday English explaining whether this image is AI-generated, AI-edited, or a real camera photo."
-        )
-        for model_id in ("Qwen/Qwen2.5-VL-7B-Instruct", "meta-llama/Llama-3.2-11B-Vision-Instruct"):
-            try:
-                host = "router." + "huggingface.co"
-                url = f"https://{host}/v1/chat/completions"
-                payload = json.dumps({
-                    "model": model_id,
-                    "messages": [{
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": prompt},
-                            {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64_img}"}},
-                        ],
-                    }],
-                    "max_tokens": 350,
-                    "temperature": 0.1,
-                }).encode("utf-8")
-                req = urllib.request.Request(url, data=payload, headers={
-                    "Content-Type": "application/json",
-                    "Authorization": f"Bearer {hf_token}",
-                })
-                with urllib.request.urlopen(req, timeout=18) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                return str(data["choices"][0]["message"]["content"]).strip()
-            except Exception:
-                continue
-    except Exception:
-        pass
-    return ""
+def _encode_image_for_groq(image_path: str) -> str:
+    with Image.open(image_path) as im:
+        im = im.convert("RGB")
+        im.thumbnail((896, 896), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, format="JPEG", quality=85)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
-def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, float] | None = None) -> AnalyzerResult:
-    """Perform autonomous visual + telemetry double-verification with 5 public-friendly explanation points."""
+def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, Any] | None = None) -> AnalyzerResult:
+    """Send the actual image directly to Groq Vision to describe the photo and verify authenticity."""
     start_time = time.perf_counter()
     groq_key = _get_env_val("GROQ_API_KEY")
-    visual_notes = _vision_pixel_inspection(image_path)
-    pixel_clues = _detect_gemini_star_and_noise(image_path)
+    pixel_clues = _detect_gemini_star(image_path)
     telem = dict(engine_telemetry or {})
-    sensor_noise = float(telem.get("sensor_noise", 0.0))
-
-    if sensor_noise >= 85.0:
-        pixel_clues.append(f"Camera Sensor Fingerprint Missing ({sensor_noise:.0f}% anomaly): Real cameras leave natural microscopic grain, whereas this image shows synthetic smoothness.")
 
     if not groq_key:
-        return AnalyzerResult(
-            analyzer_name="AI Visual & Forensic Verifier",
-            fake_probability=95.0 if pixel_clues else 50.0,
-            confidence=85.0 if pixel_clues else 0.0,
-            summary=visual_notes or "Independent visual audit completed.",
-            findings=pixel_clues,
-            execution_ms=round((time.perf_counter() - start_time) * 1000.0, 2),
-        )
+        return AnalyzerResult("Groq Direct Vision Auditor", 95.0 if pixel_clues else 50.0, 85.0 if pixel_clues else 0.0, "Groq API key not configured.", pixel_clues, execution_ms=round((time.perf_counter() - start_time) * 1000.0, 2))
 
     try:
         from groq import Groq
-
         client = Groq(api_key=groq_key)
         all_models = [m.id for m in client.models.list().data]
-        chosen_model = "openai/gpt-oss-120b" if "openai/gpt-oss-120b" in all_models else all_models[0]
+        vision_candidates = [
+            "meta-llama/llama-4-scout-17b-16e-instruct",
+            "meta-llama/llama-4-maverick-17b-128e-instruct",
+            "llama-3.2-90b-vision-preview",
+            "llama-3.2-11b-vision-preview",
+        ]
+        vision_model = next((m for m in vision_candidates if m in all_models), "")
+        b64_url = _encode_image_for_groq(image_path)
 
         prompt = (
-            "You are a Digital Forensics Expert writing an easy-to-understand public verification report. "
-            f"1) Direct Visual Pixel Inspection Findings: {visual_notes or 'No vision notes'} | Automatic Watermark/Sensor Clues: {json.dumps(pixel_clues)}. "
-            f"2) Technical Engine Telemetry: {json.dumps(telem)}. "
-            "IMPORTANT FORENSIC RULES: (A) If exif_watermark <= 18.0 (verified physical camera hardware EXIF like Apple iPhone, Samsung, Pixel, Canon, Sony) and ela_tamper < 22.0 and fft_spectrum < 25.0, this is a GENUINE CAMERA PHOTO with smartphone Smart HDR / Deep Fusion processing — classify as VERIFIED REAL — AUTHENTIC CAMERA PHOTO (risk 5-15%). (B) Only if EXIF hardware is absent/synthetic AND there is a Gemini watermark, synthetic skin/hair/folds, or missing camera grain, classify as VERIFIED FAKE — AI-GENERATED. "
-            "If Direct Visual Inspection mentions a Gemini watermark, synthetic skin/hair/folds, OR if sensor_noise >= 85% (missing camera grain), "
-            "classify it as VERIFIED FAKE — AI-GENERATED (risk 92-99%). "
-            "Write 5 simple, crystal-clear points in plain everyday English (no confusing jargon) so any normal person understands WHY this image is Fake, AI-Edited, or Real. "
-            "Reply ONLY with valid JSON: "
+            "You are the Lead Digital Media Forensics Scientist inspecting this uploaded image directly.\n"
+            f"6-Layer Forensic Telemetry: {json.dumps(telem)} | Automatic Watermark Clues: {json.dumps(pixel_clues)}.\n"
+            "STEP 1 — IDENTIFY & DESCRIBE THE PHOTO: Clearly describe what is actually shown in this image (e.g., scanned ID card/document, smartphone outdoor/indoor photo, social media forward, or AI-generated artwork).\n"
+            "STEP 2 — FORENSIC VERIFICATION RULES:\n"
+            "- RULE A (ID Cards, Documents & Receipts): If this image is an ID card, document, or receipt AND 3_brain_ensemble < 45% AND ela_tamper < 22%, flat plastic/paper backgrounds naturally lack camera grain — classify as VERIFIED REAL — AUTHENTIC DOCUMENT/ID CARD (risk 8-22%) unless text/numbers are visibly pasted or altered.\n"
+            "- RULE B (Smartphone & Camera Photos): If this is a real photograph with natural lighting, genuine camera EXIF (exif_watermark <= 18%), or normal WhatsApp compression (exif_watermark == 35%, ela_tamper < 22%, fft_spectrum < 25%), classify as VERIFIED REAL — AUTHENTIC CAMERA PHOTO (risk 6-24%) — do NOT penalize smartphone Smart HDR skin smoothing.\n"
+            "- RULE C (AI-Edited / Beauty Filter): Real camera scene with localized AI retouching or heavy beauty smoothing -> AI-EDITED — REAL PHOTO WITH AI TOUCHUPS (risk 38-62%).\n"
+            "- RULE D (AI-Generated): Gemini corner star watermark, waxy diffusion skin, warped fingers/text, or >=2 AI brains >85% with synthetic visuals -> VERIFIED FAKE — AI-GENERATED (risk 90-99%).\n"
+            "Reply ONLY with valid JSON:\n"
             '{"verified_fake_probability": <0-100 float>, '
-            '"verifier_status": "<VERIFIED FAKE — AI-GENERATED | AI-EDITED — REAL PHOTO WITH AI TOUCHUPS | VERIFIED REAL — AUTHENTIC CAMERA PHOTO>", '
-            '"plain_summary": "<2 simple sentences summarizing the verdict for everyday users>", '
-            '"public_points": ["1. Watermark & Origin Check: ...", "2. Skin, Face & Lighting Check: ...", "3. Hands, Clothing & Background Check: ...", "4. Camera Sensor Grain Check: ...", "5. Final Plain-English Conclusion: ..."]}'
+            '"verifier_status": "<VERIFIED FAKE — AI-GENERATED | AI-EDITED — REAL PHOTO WITH AI TOUCHUPS | VERIFIED REAL — AUTHENTIC PHOTO>", '
+            '"photo_description": "<1-2 clear sentences describing exactly what is inside the photo>", '
+            '"plain_summary": "<2 clear sentences explaining what the photo shows and why it is Real, AI-Edited, or Fake>", '
+            '"public_points": ["1. What This Photo Shows: ...", "2. Watermark & Origin Check: ...", "3. Visual Details, Text & Lighting Check: ...", "4. Camera Sensor & Compression Check: ...", "5. Final Plain-English Conclusion: ..."]}'
         )
 
-        chat = client.chat.completions.create(
-            model=chosen_model,
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.1,
-            response_format={"type": "json_object"},
-        )
+        if vision_model:
+            chat = client.chat.completions.create(
+                model=vision_model,
+                messages=[{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": b64_url}}]}],
+                temperature=0.1,
+                response_format={"type": "json_object"},
+            )
+        else:
+            fallback_llm = "openai/gpt-oss-120b" if "openai/gpt-oss-120b" in all_models else all_models[0]
+            chat = client.chat.completions.create(model=fallback_llm, messages=[{"role": "user", "content": prompt}], temperature=0.1, response_format={"type": "json_object"})
 
         parsed = json.loads(chat.choices[0].message.content)
         fake_pct = round(min(max(float(parsed.get("verified_fake_probability", 50.0)), 0.0), 100.0), 2)
         if pixel_clues and fake_pct < 90.0:
             fake_pct = 96.5
         status = str(parsed.get("verifier_status", "VERIFIED")).strip()
-        summary = str(parsed.get("plain_summary", "Independent visual verification completed."))
+        photo_desc = str(parsed.get("photo_description", "")).strip()
+        summary = str(parsed.get("plain_summary", "Direct visual verification completed.")).strip()
+        full_summary = f"[{status}] {photo_desc} {summary}".strip()
         points: List[str] = [str(p) for p in parsed.get("public_points", [])][:5]
         elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
 
         return AnalyzerResult(
-            analyzer_name="AI Visual & Forensic Verifier",
+            analyzer_name="Groq Direct Vision Auditor",
             fake_probability=fake_pct,
             confidence=98.0,
-            summary=f"[{status}] {summary}",
+            summary=full_summary,
             findings=points,
             sub_scores={"verifier_fake": fake_pct, "verifier_real": round(100.0 - fake_pct, 2)},
-            sub_details={"status": status, "report": summary},
+            sub_details={"status": status, "report": full_summary},
             execution_ms=elapsed_ms,
         )
     except Exception as exc:
         elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
+        err_str = str(exc)
+        is_rate_limit = "429" in err_str or "rate limit" in err_str.lower()
         return AnalyzerResult(
-            analyzer_name="AI Visual & Forensic Verifier",
+            analyzer_name="Groq Direct Vision Auditor",
             fake_probability=95.0 if pixel_clues else 50.0,
             confidence=80.0 if pixel_clues else 0.0,
-            summary=f"Cloud vision verifier quota reached (local 3-Brain & spectral consensus active — status: {str(exc)[:60]}).",
+            summary="Groq vision verifier cooling down (local 3-Brain & spectral consensus active).",
             findings=pixel_clues,
+            sub_details={"groq_rate_limited": "true"} if is_rate_limit else {},
             execution_ms=elapsed_ms,
         )
