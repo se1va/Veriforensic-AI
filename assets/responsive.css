@@ -21,3 +21,14 @@ img { max-width: 100%; }
   .vf-desktop-only { display: none !important; }
   .vf-shell { width: calc(100% - 1.5rem) !important; }
 }
+
+/* Lock centering of all inner vstacks, search cards, button rows, and upload cloud icons */
+.vf-shell > .rt-Flex, .vf-shell > div > .rt-Flex {
+  align-items: center !important;
+  width: 100% !important;
+}
+#forensic_image_dropzone .rt-Flex, #forensic_image_dropzone .rt-Center {
+  align-items: center !important;
+  justify-content: center !important;
+  margin-inline: auto !important;
+}
