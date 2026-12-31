@@ -44,8 +44,8 @@ def _decide(ai, brains, meta, ela, groq, threshold):
     if ai is not None and groq is not None:
         score = 0.65 * ai + 0.35 * groq
     high = sum(1 for b in brains if b >= 85.0)
-    if meta >= 94.0:
-        return V.SYNTHETIC, round(max(score or 0.0, 95.0), 1)
+    if meta >= 94.0 or (groq or 0.0) >= 90.0:
+        return V.SYNTHETIC, round(max(score or 0.0, groq or 0.0, 95.0), 1)
     camera = meta <= 18.0
     if high >= 2 and (not camera or (groq or 0.0) >= 85.0):
         return V.SYNTHETIC, round(max(score, 85.0), 1)
@@ -53,7 +53,7 @@ def _decide(ai, brains, meta, ela, groq, threshold):
         return V.SUSPICIOUS, round(min(max(score or 0.0, 45.0), 75.0), 1)
     if score is None:
         return V.INCONCLUSIVE, 50.0
-    if score < 35.0 and (ai is not None or camera):
+    if score < 35.0 and (ai is not None or camera or (groq is not None and groq < 30.0)):
         return V.AUTHENTIC, round(score, 1)
     return V.INCONCLUSIVE, round(score, 1)
 

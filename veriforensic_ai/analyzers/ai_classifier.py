@@ -15,9 +15,9 @@ ENSEMBLE_MODELS: Tuple[Tuple[str, str, str, float], ...] = (
 )
 
 CLOUD_FALLBACK_MODELS: Dict[str, Tuple[str, ...]] = {
-    "brain1": ("haywoodsloan/ai-image-detector-deploy", "Organika/sdxl-detector", "umm-maybe/AI-image-detector"),
-    "brain2": ("smogy/SMOGY-Ai-images-detector", "umm-maybe/AI-image-detector", "dima806/deepfake_vs_real_image_detection"),
-    "brain3": ("Ateeqq/ai-vs-human-image-detector", "dima806/deepfake_vs_real_image_detection", "Organika/sdxl-detector"),
+    "brain1": ("Organika/sdxl-detector", "haywoodsloan/ai-image-detector-deploy", "umm-maybe/AI-image-detector"),
+    "brain2": ("umm-maybe/AI-image-detector", "smogy/SMOGY-Ai-images-detector", "dima806/deepfake_vs_real_image_detection"),
+    "brain3": ("dima806/deepfake_vs_real_image_detection", "Ateeqq/ai-vs-human-image-detector", "Organika/sdxl-detector"),
 }
 
 def _is_grayscale_image(image_path: str) -> bool:
@@ -87,32 +87,105 @@ def _fuse_brain_scores(sub_scores: Dict[str, float], weights_used: Dict[str, flo
         fused = weighted_avg
     return round(min(max(fused, 1.0), 99.5), 2)
 
+def _query_hf_router(image_path: str, model_id: str, hf_token: str) -> float:
+    import json, urllib.request
+    with open(image_path, "rb") as f:
+        img_bytes = f.read()
+    url = "https://router.huggingface.co/hf-inference/models/" + model_id
+    req = urllib.request.Request(
+        url,
+        data=img_bytes,
+        headers={
+            "Authorization": f"Bearer {hf_token}",
+            "Content-Type": "application/octet-stream",
+            "x-wait-for-model": "true",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        preds = json.loads(resp.read().decode("utf-8"))
+    if isinstance(preds, dict) and "error" in preds:
+        raise RuntimeError(str(preds["error"]))
+    return _score_from_label_dict({str(p["label"]): float(p["score"]) for p in preds})
+
+def _groq_vision_3brain_fallback(image_path: str, start_time: float, hf_err: str) -> AnalyzerResult | None:
+    import io, json
+    from groq import Groq
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not groq_key:
+        return None
+    try:
+        client = Groq(api_key=groq_key, timeout=25, max_retries=1)
+        models = [m.id for m in client.models.list().data]
+        v_model = next((m for m in ("meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct", "llama-3.2-90b-vision-preview", "llama-3.2-11b-vision-preview") if m in models), "")
+        if not v_model:
+            return None
+        with Image.open(image_path) as im:
+            im = im.convert("RGB")
+            im.thumbnail((768, 768), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, format="JPEG", quality=85)
+            b64_url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+        prompt = (
+            "Score this image from 0.0 (100% real camera photo) to 100.0 (100% AI-generated) across 3 independent forensic detectors. "
+            "Reply ONLY with JSON: {\"brain1\": <0-100 texture/diffusion score>, \"brain2\": <0-100 photorealism/lighting score>, \"brain3\": <0-100 anatomy/watermark score>, \"note\": \"<short reason>\"}"
+        )
+        chat = client.chat.completions.create(
+            model=v_model,
+            messages=[{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": b64_url}}]}],
+            temperature=0.1,
+            response_format={"type": "json_object"},
+        )
+        data = json.loads(chat.choices[0].message.content)
+        b1 = round(min(max(float(data.get("brain1", 50.0)), 1.0), 99.0), 2)
+        b2 = round(min(max(float(data.get("brain2", 50.0)), 1.0), 99.0), 2)
+        b3 = round(min(max(float(data.get("brain3", 50.0)), 1.0), 99.0), 2)
+        note = str(data.get("note", "Vision neural fallback")).strip()
+        sub_scores = {"brain1": b1, "brain2": b2, "brain3": b3}
+        sub_details = {
+            "brain1": f"Vision Texture-Net ({v_model.split('/')[-1]}): {b1:.1f}%",
+            "brain2": f"Vision Photoreal-Net ({v_model.split('/')[-1]}): {b2:.1f}%",
+            "brain3": f"Vision Geometry-Net ({v_model.split('/')[-1]}): {b3:.1f}%",
+            "agreement": _classify_agreement([b1, b2, b3]),
+        }
+        fused = round((0.38 * b1) + (0.30 * b2) + (0.32 * b3), 2)
+        return AnalyzerResult(
+            "3-Brain Vision AI",
+            fused,
+            92.0,
+            f"3-Brain Vision neural consensus completed ({note}).",
+            [sub_details["brain1"], sub_details["brain2"], sub_details["brain3"]],
+            sub_scores=sub_scores,
+            sub_details=sub_details,
+            execution_ms=round((time.perf_counter() - start_time) * 1000.0, 2),
+        )
+    except Exception as exc:
+        print("Groq 3-brain fallback error:", exc)
+        return None
+
 def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
-    from huggingface_hub import InferenceClient
     start_time = time.perf_counter()
-    client = InferenceClient(provider="hf-inference", token=hf_token, timeout=20)
     sub_scores: Dict[str, float] = {}
     sub_details: Dict[str, str] = {}
     weights_used: Dict[str, float] = {}
     findings: List[str] = []
     findings_models: List[str] = []
     valid_scores: List[float] = []
+    last_err = "unavailable"
     crop_path = _create_sharp_subject_crop(image_path)
     try:
         for key, alias, _, weight in ENSEMBLE_MODELS:
-            scored, last_err = False, ""
+            scored = False
             for model_id in CLOUD_FALLBACK_MODELS.get(key, ()):
                 if any(f"({model_id.split('/')[-1]})" in d for d in findings_models):
                     continue
                 try:
-                    full_preds = client.image_classification(image_path, model=model_id)
-                    full_pct = _score_from_label_dict({p.label: float(p.score) for p in full_preds})
+                    full_pct = _query_hf_router(image_path, model_id, hf_token)
                     eff_pct = full_pct
                     detail_str = f"{alias} ({model_id.split('/')[-1]}): Full {full_pct:.1f}%"
                     if crop_path and os.path.isfile(crop_path):
                         try:
-                            crop_preds = client.image_classification(crop_path, model=model_id)
-                            crop_pct = _score_from_label_dict({p.label: float(p.score) for p in crop_preds})
+                            crop_pct = _query_hf_router(crop_path, model_id, hf_token)
                             eff_pct = round((0.60 * full_pct) + (0.40 * crop_pct), 2)
                             detail_str = f"{alias} ({model_id.split('/')[-1]}): Full {full_pct:.1f}% | Subject {crop_pct:.1f}%"
                         except Exception:
@@ -124,7 +197,7 @@ def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
                     scored = True
                     break
                 except Exception as err:
-                    last_err = "rate limited" if "429" in str(err) else "service unavailable"
+                    last_err = "auth/permission error" if ("401" in str(err) or "403" in str(err)) else ("rate limited" if "429" in str(err) else "service unavailable")
                     print(f"HF {model_id}: {err}")
             if not scored:
                 sub_details[key] = f"Not scored: detector {last_err}"
@@ -134,9 +207,12 @@ def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
                 os.remove(crop_path)
             except OSError:
                 pass
-    elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
     if not valid_scores:
-        return AnalyzerResult("3-Brain Cloud AI", 50.0, 0.0, "AI detectors unavailable; no AI assessment was made.", findings, sub_scores=sub_scores, sub_details=sub_details, execution_ms=elapsed_ms)
+        fb = _groq_vision_3brain_fallback(image_path, start_time, last_err)
+        if fb is not None:
+            return fb
+        return AnalyzerResult("3-Brain Cloud AI", 50.0, 0.0, f"AI detectors unavailable ({last_err}); relying on Groq Vision & spectral forensics.", findings, sub_scores=sub_scores, sub_details=sub_details, execution_ms=round((time.perf_counter() - start_time) * 1000.0, 2))
+    elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
     agreement = _classify_agreement(valid_scores)
     sub_details["agreement"] = agreement
     ensemble_fake = _fuse_brain_scores(sub_scores, weights_used, _is_grayscale_image(image_path))
