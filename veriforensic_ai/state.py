@@ -164,9 +164,6 @@ class ForensicState(rx.State):
         self.has_submitted_review = True
         self.show_review_gate = False
         self.gate_error = ""
-        self.upload_generation += 1
-        return rx.clear_selected_files("forensic_image_dropzone")
-        self.upload_generation += 1
         return rx.clear_selected_files("forensic_image_dropzone")
 
     def set_search_query(self, val: str) -> None:
@@ -335,7 +332,6 @@ class ForensicState(rx.State):
             return
         if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
-            self.upload_generation += 1
             yield rx.clear_selected_files("forensic_image_dropzone")
             return
         allowed, rate_msg = check_rate_limit(self.router.session.client_token or "anonymous")
@@ -347,7 +343,7 @@ class ForensicState(rx.State):
         _STAGED_UPLOADS[staging_key] = (raw_bytes, filename)
         self.pending_upload_key, self.is_analyzing, self.error_message = staging_key, True, ""
         self.progress_message = f"Running 6-layer forensic audit on {filename}..."
-        return ForensicState.run_background_audit
+        yield ForensicState.run_background_audit
 
     async def handle_image_upload(self, files: List[rx.UploadFile]):
         if SITE_CONTROL.get("maintenance_mode", False) or not SITE_CONTROL.get("uploads_enabled", True):
@@ -360,7 +356,6 @@ class ForensicState(rx.State):
             return
         if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
-            self.upload_generation += 1
             yield rx.clear_selected_files("forensic_image_dropzone")
             return
         client_id = self.router.session.client_token or "anonymous"
@@ -397,9 +392,8 @@ class ForensicState(rx.State):
         staging_key = uuid.uuid4().hex
         _STAGED_UPLOADS[staging_key] = batch_items
         self.pending_upload_key, self.is_analyzing, self.error_message = staging_key, True, ""
-        self.upload_generation += 1
         self.progress_message = f"Queued {len(batch_items)} image(s) for 3-Brain + 6-Layer forensic audit..."
-        self.upload_generation += 1
+        yield rx.clear_selected_files("forensic_image_dropzone")
         yield ForensicState.run_background_audit
 
     @rx.event(background=True)
