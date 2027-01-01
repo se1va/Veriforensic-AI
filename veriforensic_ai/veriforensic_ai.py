@@ -22,7 +22,6 @@ app = rx.App(
     ),
     stylesheets=["/responsive.css"],
     head_components=[
-        rx.script("document.addEventListener('pointerdown', function(e){ var dz = e.target && e.target.closest && e.target.closest('#forensic_image_dropzone'); if(dz){ var inp = dz.querySelector('input[type=file]'); if(inp){ inp.value = ''; } } }, true);"),
         rx.el.link(rel="icon", type="image/png", href="/veriforensic_azure_logo.png"),
     ],
 )

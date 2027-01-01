@@ -109,76 +109,8 @@ def _query_hf_router(image_path: str, model_id: str, hf_token: str) -> float:
         raise RuntimeError(str(preds["error"]))
     return _score_from_label_dict({str(p["label"]): float(p["score"]) for p in preds})
 
-def _groq_vision_3brain_fallback(image_path: str, start_time: float, hf_err: str):
-    import io, json
-    from groq import Groq
-    groq_key = os.getenv("GROQ_API_KEY", "").strip()
-    if not groq_key and os.path.exists(".env"):
-        for line in open(".env", encoding="utf-8"):
-            if line.strip().startswith("GROQ_API_KEY="):
-                groq_key = line.split("=", 1)[1].strip().strip("\"'")
-    if not groq_key:
-        return None
-    try:
-        client = Groq(api_key=groq_key, timeout=25, max_retries=1)
-        models = [m.id for m in client.models.list().data]
-        v_model = next((m for m in (
-            "meta-llama/llama-4-scout-17b-16e-instruct",
-            "meta-llama/llama-4-maverick-17b-128e-instruct",
-            "llama-3.2-90b-vision-preview",
-            "llama-3.2-11b-vision-preview",
-        ) if m in models), "")
-        if not v_model:
-            return None
-        with Image.open(image_path) as im:
-            im = im.convert("RGB")
-            im.thumbnail((768, 768), Image.Resampling.LANCZOS)
-            buf = io.BytesIO()
-            im.save(buf, format="JPEG", quality=85)
-            b64_url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
-        prompt = (
-            "You are a 3-model computer vision forensic ensemble evaluating this image. "
-            "Score each independent detector from 0.0 (real camera photo) to 100.0 (AI-generated/synthetic): "
-            "brain1 = diffusion/GAN skin & surface micro-texture score; "
-            "brain2 = photorealism, shadows & optical lighting consistency score; "
-            "brain3 = anatomy, background geometry & corner watermark score. "
-            'Reply ONLY with valid JSON: {"brain1": 0.0, "brain2": 0.0, "brain3": 0.0, "note": "short technical reason"}'
-        )
-        chat = client.chat.completions.create(
-            model=v_model,
-            messages=[{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": b64_url}}]}],
-            temperature=0.1,
-            response_format={"type": "json_object"},
-        )
-        data = json.loads(chat.choices[0].message.content)
-        b1 = round(min(max(float(data.get("brain1", 50.0)), 1.0), 99.0), 2)
-        b2 = round(min(max(float(data.get("brain2", 50.0)), 1.0), 99.0), 2)
-        b3 = round(min(max(float(data.get("brain3", 50.0)), 1.0), 99.0), 2)
-        note = str(data.get("note", "Vision neural ensemble")).strip()
-        short_m = v_model.split("/")[-1]
-        sub_scores = {"brain1": b1, "brain2": b2, "brain3": b3}
-        sub_details = {
-            "brain1": f"Diffusion-Texture Net ({short_m}): {b1:.1f}%",
-            "brain2": f"Photoreal-Optics Net ({short_m}): {b2:.1f}%",
-            "brain3": f"Anatomy-Watermark Net ({short_m}): {b3:.1f}%",
-            "agreement": _classify_agreement([b1, b2, b3]),
-        }
-        fused = round((0.38 * b1) + (0.30 * b2) + (0.32 * b3), 2)
-        return AnalyzerResult(
-            "3-Brain Vision AI",
-            fused,
-            94.0,
-            f"3-Brain Vision neural consensus ({sub_details['agreement']}) — {note}.",
-            [sub_details["brain1"], sub_details["brain2"], sub_details["brain3"]],
-            sub_scores=sub_scores,
-            sub_details=sub_details,
-            execution_ms=round((time.perf_counter() - start_time) * 1000.0, 2),
-        )
-    except Exception as exc:
-        print("Groq 3-brain fallback error:", repr(exc))
-        return None
-
-
+def _groq_vision_3brain_fallback(*_):
+    return None  # groq_auditor's single pass scores these
 
 def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
     start_time = time.perf_counter()
@@ -226,10 +158,11 @@ def _run_cloud_hf_api(image_path: str, hf_token: str) -> AnalyzerResult:
                 os.remove(crop_path)
             except OSError:
                 pass
-    if not valid_scores:
+    if len(valid_scores) < 3:
         fb = _groq_vision_3brain_fallback(image_path, start_time, last_err)
         if fb is not None:
             return fb
+    if not valid_scores:
         return AnalyzerResult("3-Brain Cloud AI", 50.0, 0.0, f"AI detectors unavailable ({last_err}); relying on Groq Vision & spectral forensics.", findings, sub_scores=sub_scores, sub_details=sub_details, execution_ms=round((time.perf_counter() - start_time) * 1000.0, 2))
     elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
     agreement = _classify_agreement(valid_scores)
@@ -267,6 +200,9 @@ def analyze_with_ai_classifier(image_path: str) -> AnalyzerResult:
         return _run_cloud_hf_api(image_path, hf_token)
     from importlib.util import find_spec
     if find_spec("torch") is None:
+        fb = _groq_vision_3brain_fallback(image_path, time.perf_counter(), "no HF token")
+        if fb is not None:
+            return fb
         return AnalyzerResult("3-Brain Cloud AI", 50.0, 0.0, "AI detectors not configured; no AI assessment was made.")
     import torch
     start_time = time.perf_counter()

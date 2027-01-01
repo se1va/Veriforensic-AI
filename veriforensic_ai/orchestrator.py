@@ -16,6 +16,7 @@ from veriforensic_ai.analyzers.gradcam_visualizer import generate_gradcam_explan
 from veriforensic_ai.analyzers.groq_auditor import analyze_with_groq_vision
 from veriforensic_ai.analyzers.metadata_inspector import inspect_image_metadata
 from veriforensic_ai.analyzers.noise_analyzer import analyze_sensor_noise
+from veriforensic_ai.analyzers.tamper_localizer import localize_modifications
 from veriforensic_ai.config import SETTINGS
 from veriforensic_ai.schemas import AnalyzerResult, ForensicReport, VerdictCategory
 
@@ -38,25 +39,25 @@ def _prepare_working_image(raw_bytes: bytes, scan_id: str, extension: str) -> Tu
             out.save(work, quality=95)
     return work, source
 
-def _decide(ai, brains, meta, ela, groq, threshold):
+def _decide(ai, brains, meta, ela, groq, threshold, fft=100.0):
     V = VerdictCategory
     score = ai if ai is not None else groq
     if ai is not None and groq is not None:
         score = 0.65 * ai + 0.35 * groq
-    high = sum(1 for b in brains if b >= 85.0)
-    if meta >= 94.0 or (groq or 0.0) >= 90.0:
-        return V.SYNTHETIC, round(max(score or 0.0, groq or 0.0, 95.0), 1)
+    high = sum(1 for x in brains if x >= 85.0)
     camera = meta <= 18.0
-    if high >= 2 and (not camera or (groq or 0.0) >= 85.0):
-        return V.SYNTHETIC, round(max(score, 85.0), 1)
-    # Single-brain false positive guard: if fused score < 35%, ELA is clean (< 22%), and Groq confirms REAL (< 30%), trust consensus
-    if score is not None and score < 35.0 and ela < 22.0 and meta < 60.0 and high < 2 and (groq is None or groq < 30.0):
-        return V.AUTHENTIC, round(score, 1)
-    if meta >= 60.0 or ela >= SETTINGS.ELA_TAMPER_THRESHOLD or high >= 1 or (score or 0.0) >= threshold:
+    llm_fake = groq is not None and groq >= 90.0 and (ai is None or ai >= 50.0)
+    detectors_fake = high >= 2 and (groq is None or groq >= 30.0) and (not camera or (groq or 0.0) >= 85.0)
+    if meta >= 94.0 or llm_fake or detectors_fake:
+        return V.SYNTHETIC, round(max(score or 0.0, 95.0 if (meta >= 94.0 or llm_fake) else 85.0), 1)
+    if high <= 1 and ela < 22.0 and fft < 25.0 and meta < 60.0 and groq is not None and groq < 30.0:
+        return (V.AUTHENTIC if score < 35.0 else V.INCONCLUSIVE), round(score, 1)
+    if meta >= 60.0 or (score is not None and score >= threshold):
         return V.SUSPICIOUS, round(min(max(score or 0.0, 45.0), 75.0), 1)
     if score is None:
         return V.INCONCLUSIVE, 50.0
-    if score < 35.0 and (ai is not None or camera or (groq is not None and groq < 30.0)):
+    clean = ela < SETTINGS.ELA_TAMPER_THRESHOLD
+    if score < 35.0 and clean and (ai is not None or camera or groq < 30.0):
         return V.AUTHENTIC, round(score, 1)
     return V.INCONCLUSIVE, round(score, 1)
 
@@ -87,29 +88,38 @@ async def run_full_forensic_audit(file_bytes: bytes, original_filename: str) -> 
     working_path, source_path = await asyncio.to_thread(_prepare_working_image, file_bytes, scan_id, ext)
     path_str = str(working_path)
 
-    ai_res, ela_res, fft_res, noise_res, meta_tuple = await asyncio.gather(
-        asyncio.to_thread(analyze_with_ai_classifier, path_str),
-        asyncio.to_thread(analyze_error_level, path_str, scan_id),
-        asyncio.to_thread(analyze_frequency_spectrum, path_str, scan_id),
-        asyncio.to_thread(analyze_sensor_noise, path_str, scan_id),
-        asyncio.to_thread(inspect_image_metadata, str(source_path)),
-    )
+    ai_res = await asyncio.to_thread(analyze_with_ai_classifier, path_str)
+    ela_res = await asyncio.to_thread(analyze_error_level, path_str, scan_id)
+    fft_res = await asyncio.to_thread(analyze_frequency_spectrum, path_str, scan_id)
+    noise_res = await asyncio.to_thread(analyze_sensor_noise, path_str, scan_id)
+    meta_tuple = await asyncio.to_thread(inspect_image_metadata, str(source_path))
     meta_res, meta_breakdown = meta_tuple
     gradcam_res = await asyncio.to_thread(generate_gradcam_explanation, path_str, scan_id, ai_res.fake_probability)
     sc_map = ai_res.sub_scores if isinstance(ai_res.sub_scores, dict) else {}
     dt_map = ai_res.sub_details if isinstance(ai_res.sub_details, dict) else {}
     telem = {"3_brain_ensemble": ai_res.fake_probability, "ela_tamper": ela_res.fake_probability,
              "fft_spectrum": fft_res.fake_probability, "sensor_noise": noise_res.fake_probability,
-             "exif_watermark": meta_res.fake_probability}
+             "exif_watermark": meta_res.fake_probability,
+             "details": ela_res.findings + fft_res.findings + noise_res.findings + meta_res.findings}
     groq_res = await asyncio.to_thread(analyze_with_groq_vision, path_str, telem)
     groq = groq_res.fake_probability if groq_res.confidence > 0 else None
+    llm = {k: v for k, v in groq_res.sub_scores.items() if k.startswith("brain")}
+    if len(sc_map) < 3 and groq is not None and len(llm) == 3:
+        sc_map = llm
+        dt_map = {k: f"Vision-model estimate, not an independent detector: {v:.1f}%" for k, v in llm.items()} | {"engine": "llm"}
+        ai_res.sub_scores, ai_res.sub_details = sc_map, dt_map
+        ai_res.fake_probability = round(0.38 * llm["brain1"] + 0.30 * llm["brain2"] + 0.32 * llm["brain3"], 2)
+        ai_res.analyzer_name, ai_res.confidence = "Vision-model AI estimate", 70.0
+        ai_res.summary = "AI checks estimated by one vision model."
     if groq is not None:
         ai_res.findings.extend(groq_res.findings)
         ai_res.summary = f"{ai_res.summary} | Groq Vision Audit: {groq_res.summary}"
     verdict, overall_score = _decide(
-        ai_res.fake_probability if sc_map else None, list(sc_map.values()),
+        ai_res.fake_probability if sc_map and dt_map.get("engine") != "llm" else None, [] if dt_map.get("engine") == "llm" else list(sc_map.values()),
         meta_res.fake_probability, ela_res.fake_probability, groq,
-        float(SITE_CONTROL.get("fake_threshold_pct", 55)))
+        float(SITE_CONTROL.get("fake_threshold_pct", 55)), fft_res.fake_probability)
+    mark_res = await asyncio.to_thread(localize_modifications, path_str, scan_id, overall_score)
+    marked_url = _to_data_url(mark_res.artifact_web_path or "", "")
     executive_summary = {
         VerdictCategory.SYNTHETIC: f"Strong signs of AI generation ({overall_score:.1f}% risk). Confirm with the original file.",
         VerdictCategory.SUSPICIOUS: f"Some signals suggest editing or AI involvement ({overall_score:.1f}% risk). They are not conclusive.",
@@ -141,6 +151,6 @@ async def run_full_forensic_audit(file_bytes: bytes, original_filename: str) -> 
         original_web_path=orig_url, gradcam_web_path=gc_url,
         ela_web_path=_to_data_url(ela_res.artifact_web_path or "", orig_url) if ela_res.artifact_web_path else orig_url,
         fft_web_path=_to_data_url(fft_res.artifact_web_path or "", orig_url) if fft_res.artifact_web_path else orig_url,
-        noise_web_path=noise_url, ai_result=ai_res, gradcam_result=gradcam_res, ela_result=ela_res,
+        noise_web_path=noise_url, marked_web_path=marked_url if marked_url.startswith('data:') else '', ai_result=ai_res, gradcam_result=gradcam_res, ela_result=ela_res,
         fft_result=fft_res, noise_result=noise_res, metadata_result=meta_res, metadata_details=meta_breakdown,
     )

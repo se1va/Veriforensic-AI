@@ -20,16 +20,16 @@ _RATE_WINDOW_SEC = 60.0
 _MAX_SCANS_PER_WINDOW = 8
 _CLIENT_REQUEST_LOG: Dict[str, Deque[float]] = defaultdict(deque)
 
-def check_rate_limit(client_key: str) -> Tuple[bool, str]:
+def check_rate_limit(client_key: str, limit: int = _MAX_SCANS_PER_WINDOW) -> Tuple[bool, str]:
     """Enforce sliding-window rate limiting to prevent CPU/GPU inference abuse."""
     now = time.monotonic()
     history = _CLIENT_REQUEST_LOG[client_key]
     while history and (now - history[0]) > _RATE_WINDOW_SEC:
         history.popleft()
 
-    if len(history) >= _MAX_SCANS_PER_WINDOW:
+    if len(history) >= limit:
         wait_sec = int(_RATE_WINDOW_SEC - (now - history[0])) + 1
-        return False, f"Rate limit reached (max {_MAX_SCANS_PER_WINDOW} scans/min). Try again in {wait_sec}s."
+        return False, f"Rate limit reached (max {limit} scans/min). Try again in {wait_sec}s."
 
     history.append(now)
     return True, "OK"

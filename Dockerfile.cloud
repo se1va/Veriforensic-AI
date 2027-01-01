@@ -10,7 +10,7 @@ RUN pip install --no-cache-dir -r requirements-cloud.txt
 COPY . .
 RUN mkdir -p /srv && reflex init && reflex export --frontend-only --no-zip \
     && cp -r .web/build/client/. /srv/ && cp -r assets/. /srv/ \
-    && test -f /srv/index.html && test -f /srv/lab/index.html && test -f /srv/responsive.css \
+    && test -f /srv/index.html && for r in lab verify history methodology admin; do test -f /srv/$r/index.html || exit 1; done && test -f /srv/responsive.css \
     && rm -rf .web/node_modules .web/build
 EXPOSE 7860
 CMD ["bash", "/app/start.sh"]

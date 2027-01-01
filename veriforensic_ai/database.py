@@ -159,6 +159,7 @@ class ForensicRepository:
                 ela_web_path=raw["ela_web_path"],
                 fft_web_path=raw["fft_web_path"],
                 noise_web_path=raw["noise_web_path"],
+                marked_web_path=raw.get("marked_web_path", ""),
                 ai_result=AnalyzerResult(**raw["ai_result"]) if raw.get("ai_result") else None,
                 gradcam_result=AnalyzerResult(**raw["gradcam_result"]) if raw.get("gradcam_result") else None,
                 ela_result=AnalyzerResult(**raw["ela_result"]) if raw.get("ela_result") else None,

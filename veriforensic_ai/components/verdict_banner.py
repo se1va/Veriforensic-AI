@@ -108,9 +108,9 @@ def verdict_banner() -> rx.Component:
                     align_items="center",
                 ),
                 rx.grid(
-                    _signal_card("Brain 1: Swin-384-HiRes", ForensicState.brain1_score, ForensicState.brain1_detail, "user-check"),
-                    _signal_card("Brain 2: SMOGY-Photoreal-AI", ForensicState.brain2_score, ForensicState.brain2_detail, "cpu"),
-                    _signal_card("Brain 3: SigLIP-GenAI-v2", ForensicState.brain3_score, ForensicState.brain3_detail, "sparkles"),
+                    _signal_card("AI Check 1", ForensicState.brain1_score, ForensicState.brain1_detail, "user-check"),
+                    _signal_card("AI Check 2", ForensicState.brain2_score, ForensicState.brain2_detail, "cpu"),
+                    _signal_card("AI Check 3", ForensicState.brain3_score, ForensicState.brain3_detail, "sparkles"),
                     columns=rx.breakpoints(initial="1", md="3"),
                     spacing="3",
                     width="100%",

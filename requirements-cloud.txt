@@ -6,5 +6,5 @@ opencv-python-headless
 pillow
 psycopg[binary]
 pypdf
-reflex[db]
+reflex[db]>=0.12,<0.13
 reportlab

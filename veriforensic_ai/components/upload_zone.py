@@ -4,9 +4,6 @@ import reflex as rx
 from veriforensic_ai.admin_state import AdminState
 from veriforensic_ai.state import ForensicState
 
-UPLOAD_ID = "forensic_image_dropzone"
-
-
 def _gate_star_btn(num: int) -> rx.Component:
     s_str = str(num)
     filled = ForensicState.gate_reviewer_rating.to(int) >= num
@@ -78,144 +75,52 @@ def _review_gate_card() -> rx.Component:
         width="100%",
     )
 
-def upload_zone() -> rx.Component:
-    """Keep rx.upload mounted in DOM and toggle visibility so consecutive uploads always work."""
-    return rx.vstack(
-        rx.cond(
-            ForensicState.is_analyzing,
-            rx.box(
-                rx.vstack(
-                    rx.hstack(
-                        rx.spinner(size="3", color="blue"),
-                        rx.text(ForensicState.progress_message, font_size="0.98rem", font_weight="800", color="#0F172A"),
-                        spacing="3",
-                        align_items="center",
-                    ),
-                    rx.callout(
-                        "Scan in progress: Uploads are temporarily locked until the current forensic report completes.",
-                        icon="triangle-alert",
-                        color_scheme="amber",
-                        variant="soft",
-                        width="100%",
-                    ),
-                    spacing="3",
-                    width="100%",
-                ),
-                padding="1.5rem",
-                border_radius="16px",
-                background="#FFFFFF",
-                border="2px solid #93C5FD",
-                box_shadow="0 4px 20px rgba(15, 23, 42, 0.04)",
-                width="100%",
-            ),
-        ),
-        rx.cond(
-            ForensicState.show_review_gate & ~ForensicState.is_analyzing,
-            _review_gate_card(),
-        ),
+def _dropzone(slot: int) -> rx.Component:
+    uid = f"vf_upload_{slot}"
+    return rx.upload(
         rx.vstack(
-            rx.upload(
-                rx.center(
-                    rx.vstack(
-                        rx.center(
-                            rx.icon(tag="cloud-upload", size=30, color="#2563EB"),
-                            width="58px",
-                            height="58px",
-                            border_radius="14px",
-                            background="#EFF6FF",
-                            border="1px solid #BFDBFE",
-                        ),
-                        rx.text("Drop suspicious or original image here, or click to browse", font_size="1.05rem", font_weight="700", color="#0F172A", text_align="center"),
-                        rx.text("Supports single or batch uploads (up to 10 JPG, PNG, WEBP files) • Automatic SHA-256 chain-of-custody hashing", font_size="0.82rem", color="#64748B", text_align="center"),
-                        rx.button(rx.icon(tag="folder-open", size=15), "Choose Image File", color_scheme="blue", variant="solid", size="2", cursor="pointer"),
-                        rx.hstack(
-                            rx.badge("ViT Neural Detector", variant="soft", color_scheme="blue"),
-                            rx.badge("Grad-CAM Heatmap", variant="soft", color_scheme="indigo"),
-                            rx.badge("ELA Tamper Map", variant="soft", color_scheme="amber"),
-                            rx.badge("2D FFT Spectrum", variant="soft", color_scheme="purple"),
-                            rx.badge("Sensor Noise", variant="soft", color_scheme="teal"),
-                            rx.badge("EXIF Telemetry", variant="soft", color_scheme="gray"),
-                            wrap="wrap",
-                            justify="center",
-                            spacing="2",
-                            padding_top="0.5rem",
-                        ),
-                        spacing="3",
-                        align="center",
-                        justify="center",
-                        align_items="center",
-                        margin_x="auto",
-                        width="100%",
-                        padding_y={"base": "1.25rem", "md": "1.75rem"},
-                        padding_x="1rem",
-                    ),
-                    width="100%",
-                ),
-                id=UPLOAD_ID,
-                accept={"image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"], "image/webp": [".webp"]},
-                max_files=AdminState.max_batch_files_str.to(int),
-                on_drop=ForensicState.handle_image_upload(rx.upload_files(upload_id=UPLOAD_ID)),
-                border="2px dashed #93C5FD",
-                border_radius="16px",
-                background="#FFFFFF",
-                _hover={"border_color": "#2563EB", "background": "#F8FAFC"},
-                box_shadow="0 4px 20px rgba(15, 23, 42, 0.04)",
-                cursor="pointer",
-                width="100%",
-            ),
-            rx.cond(
-                rx.selected_files(UPLOAD_ID).length() > 0,
-                rx.hstack(
-                    rx.icon(tag="file-check", size=16, color="#2563EB"),
-                    rx.text(rx.selected_files(UPLOAD_ID).join(", "), font_size="0.82rem", font_weight="600", color="#0F172A", truncate=True, flex="1"),
-                    rx.button(
-                        rx.icon(tag="play", size=14),
-                        "Analyze Now",
-                        on_click=ForensicState.handle_image_upload(rx.upload_files(upload_id=UPLOAD_ID)),
-                        color_scheme="blue",
-                        size="2",
-                        cursor="pointer",
-                    ),
-                    width="100%",
-                    padding="0.75rem 1rem",
-                    border_radius="12px",
-                    background="#EFF6FF",
-                    border="1px solid #93C5FD",
-                    align_items="center",
-                    spacing="3",
-                ),
-            ),
-            rx.hstack(
-                rx.text("No image handy? Try instant sample evidence:", font_size="0.8rem", font_weight="600", color="#475569"),
-                rx.button(rx.icon(tag="camera", size=14), "Sample Real Photo", on_click=lambda: ForensicState.run_sample_demo("real"), variant="soft", color_scheme="green", size="1", cursor="pointer"),
-                rx.button(rx.icon(tag="sparkles", size=14), "Sample AI Image", on_click=lambda: ForensicState.run_sample_demo("ai"), variant="soft", color_scheme="red", size="1", cursor="pointer"),
-                rx.button(rx.icon(tag="receipt", size=14), "Sample Edited Receipt", on_click=lambda: ForensicState.run_sample_demo("screenshot"), variant="soft", color_scheme="amber", size="1", cursor="pointer"),
-                wrap="wrap",
-                align_items="center",
-                justify="center",
-                spacing="2",
-                width="100%",
-            ),
-            display=rx.cond(ForensicState.is_analyzing | ForensicState.show_review_gate, "none", "flex"),
-            spacing="4",
-            width="100%",
+            rx.icon(tag="cloud-upload", size=30, color="#2563EB"),
+            rx.text("Drop suspicious or original image here, or click to browse", font_weight="700", color="#0F172A", text_align="center"),
+            rx.text("Up to 10 JPG, PNG or WEBP files • SHA-256 chain-of-custody hashing", font_size="0.82rem", color="#64748B", text_align="center"),
+            rx.button(rx.icon(tag="folder-open", size=15), "Choose Image File", size="2", cursor="pointer"),
+            spacing="3", align="center", width="100%", padding="1.75rem 1rem",
         ),
-        rx.cond(
-            ForensicState.error_message != "",
-            rx.callout(ForensicState.error_message, icon="triangle-alert", color_scheme="red", variant="soft", width="100%"),
+        id=uid, key=uid, class_name="vf-dropzone",
+        accept={"image/jpeg": [".jpg", ".jpeg"], "image/png": [".png"], "image/webp": [".webp"]},
+        max_files=AdminState.max_batch_files_str.to(int),
+        on_drop=ForensicState.handle_image_upload(rx.upload_files(upload_id=uid)),
+        border="2px dashed #93C5FD", border_radius="16px", background="#FFFFFF", cursor="pointer", width="100%",
+    )
+
+def _sample(label: str, kind: str, icon: str, tone: str) -> rx.Component:
+    return rx.button(rx.icon(tag=icon, size=14), label, on_click=ForensicState.run_sample_demo(kind), variant="soft", color_scheme=tone, size="1", cursor="pointer")
+
+def _upload_panel() -> rx.Component:
+    return rx.vstack(
+        rx.match(ForensicState.upload_slot, (0, _dropzone(0)), (1, _dropzone(1)), (2, _dropzone(2)), _dropzone(3)),
+        rx.hstack(
+            rx.text("No image handy? Try sample evidence:", font_size="0.8rem", font_weight="600", color="#475569"),
+            _sample("Sample Real Photo", "real", "camera", "green"),
+            _sample("Sample AI Image", "ai", "sparkles", "red"),
+            _sample("Sample Edited Receipt", "screenshot", "receipt", "amber"),
+            wrap="wrap", justify="center", align_items="center", spacing="2", width="100%",
         ),
-        rx.callout(
-            rx.vstack(
-                rx.text("For Highest Accuracy: Upload clear, original, uncropped images (avoid WhatsApp forwards or screenshots when possible).", font_size="0.8rem", font_weight="700", color="#1E3A8A"),
-                rx.text("Forensic Advisory: While VeriForensic AI combines 3 neural brains, 6 signal layers, and Groq 120B visual verification, no automated detector is 100% infallible—use these findings as high-confidence investigative support alongside human review.", font_size="0.77rem", color="#334155"),
-                spacing="1",
-                align_items="start",
-            ),
-            icon="info",
-            color_scheme="blue",
-            variant="soft",
-            width="100%",
-        ),
-        spacing="4",
-        width="100%",
+        spacing="4", width="100%",
+    )
+
+def _scan_lock() -> rx.Component:
+    return rx.vstack(
+        rx.hstack(rx.spinner(size="3"), rx.text(ForensicState.progress_message, font_weight="800", color="#0F172A"), align_items="center", spacing="3"),
+        rx.callout("Scan in progress: please wait until the current forensic report completes.", icon="triangle-alert", color_scheme="amber", width="100%"),
+        spacing="3", width="100%", padding="1.5rem", border_radius="16px", background="#FFFFFF", border="2px solid #93C5FD",
+    )
+
+def upload_zone() -> rx.Component:
+    """Exactly one of: scan lock, review gate, fresh upload panel."""
+    return rx.vstack(
+        rx.cond(ForensicState.is_analyzing, _scan_lock(),
+                rx.cond(ForensicState.show_review_gate & AdminState.review_gate_enabled, _review_gate_card(), _upload_panel())),
+        rx.cond(ForensicState.error_message != "", rx.callout(ForensicState.error_message, icon="triangle-alert", color_scheme="red", width="100%")),
+        rx.callout("For best accuracy upload original, uncropped images. Automated findings are probabilistic and need human review.", icon="info", width="100%"),
+        spacing="4", width="100%",
     )

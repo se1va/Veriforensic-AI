@@ -50,7 +50,7 @@ class ForensicState(rx.State):
     gate_reviewer_comment: str = ""
     gate_error: str = ""
     pending_upload_key: str = ""
-    upload_generation: int = 0
+    upload_slot: int = 0
     active_evidence_tab: str = "original"
     auto_cycle_tabs: bool = True
     search_query: str = ""
@@ -117,11 +117,6 @@ class ForensicState(rx.State):
     recent_scans: List[Dict[str, str]] = []
 
     @rx.var
-    def active_evidence_image(self) -> str:
-        mapping = {"marked": self.marked_web_path, "original": self.original_web_path, "gradcam": self.gradcam_web_path, "ela": self.ela_web_path, "fft": self.fft_web_path, "noise": self.noise_web_path}
-        return mapping.get(self.active_evidence_tab, self.original_web_path)
-
-    @rx.var
     def active_evidence_caption(self) -> str:
         captions = {
             "marked": "Tamper Localization Overlay: Red bounding boxes mark exact coordinates where manipulation or AI synthesis was detected.",
@@ -164,8 +159,7 @@ class ForensicState(rx.State):
         self.has_submitted_review = True
         self.show_review_gate = False
         self.gate_error = ""
-        self.upload_generation += 1
-        return rx.clear_selected_files("forensic_image_dropzone")
+        self.upload_slot = (self.upload_slot + 1) % 4
 
     def set_search_query(self, val: str) -> None:
         self.search_query = val
@@ -259,8 +253,8 @@ class ForensicState(rx.State):
                     return round(float(v), 2)
                 except Exception:
                     return 0.0
-            self.brain1_score, self.brain1_detail = _b_val("brain1"), "Not scored: detector unavailable" if "brain1" not in sc_d else "Swin-384 High-Resolution Optical Structure Audit"
-            self.brain2_score, self.brain2_detail = _b_val("brain2"), "Not scored: detector unavailable" if "brain2" not in sc_d else "SMOGY Photorealistic Synthesis & Lighting Audit" 
+            self.brain1_score, self.brain1_detail = _b_val("brain1"), str(dt_d.get("brain1") or "Not scored: detector unavailable")
+            self.brain2_score, self.brain2_detail = _b_val("brain2"), str(dt_d.get("brain2") or "Not scored: detector unavailable")
             ai_sum = (report.ai_result.summary if report.ai_result else "") or ""
             gem_findings = [f for f in (report.ai_result.findings if report.ai_result else []) if f[:2] in ("1.", "2.", "3.", "4.", "5.") or "Check:" in f or "Conclusion:" in f]
             if "Groq Vision Audit:" in ai_sum:
@@ -273,7 +267,7 @@ class ForensicState(rx.State):
                 self.gemini_verifier_active = False
                 self.gemini_verifier_report = ""
                 self.gemini_verifier_clues = []
-            self.brain3_score, self.brain3_detail = _b_val("brain3"), "Not scored: detector unavailable" if "brain3" not in sc_d else "SigLIP Generative Diffusion & Watermark Audit"
+            self.brain3_score, self.brain3_detail = _b_val("brain3"), str(dt_d.get("brain3") or "Not scored: detector unavailable")
         if report.gradcam_result:
             self.gradcam_summary = report.gradcam_result.summary
             gc_items = list(report.gradcam_result.findings or [])
@@ -333,9 +327,9 @@ class ForensicState(rx.State):
             return
         if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
-            yield rx.clear_selected_files("forensic_image_dropzone")
+            yield self._reset_uploader()
             return
-        allowed, rate_msg = check_rate_limit(self.router.session.client_token or "anonymous")
+        allowed, rate_msg = check_rate_limit(self.router.session.client_token or "anonymous", int(SITE_CONTROL.get("rate_limit_per_min", 8)))
         if not allowed or SITE_CONTROL.get("maintenance_mode", False):
             self.error_message = rate_msg if not allowed else "Uploads are paused for maintenance."
             return
@@ -346,72 +340,68 @@ class ForensicState(rx.State):
         self.progress_message = f"Running 6-layer forensic audit on {filename}..."
         yield ForensicState.run_background_audit
 
+    def _reset_uploader(self):
+        """Move to a fresh upload id so no browser-side state is ever reused."""
+        old = f"vf_upload_{self.upload_slot}"
+        self.upload_slot = (self.upload_slot + 1) % 4
+        return rx.clear_selected_files(old)
+
     async def handle_image_upload(self, files: List[rx.UploadFile]):
-        if SITE_CONTROL.get("maintenance_mode", False) or not SITE_CONTROL.get("uploads_enabled", True):
-            self.error_message = "Service Notice: Public image uploads are temporarily paused by the administrator."
-            return
         if self.is_analyzing:
-            self.error_message = "Please wait: An image is currently being analyzed. You can upload the next image once the report appears."
             return
-        if not files:
-            return
-        if not SITE_CONTROL.get("uploads_enabled", True):
-            self.error_message = "Service Temporarily Paused: AI Vision quota reached or maintenance active. Please check back once Admin re-enables the service."
-            return
-        if SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
+        self.error_message = ""
+        reset = self._reset_uploader()
+        if SITE_CONTROL.get("maintenance_mode", False) or not SITE_CONTROL.get("uploads_enabled", True):
+            self.error_message = "Public image uploads are paused by the administrator."
+        elif SITE_CONTROL.get("review_gate_enabled", True) and self.completed_scans_count >= 1 and not self.has_submitted_review:
             self.show_review_gate = True
-            yield rx.clear_selected_files("forensic_image_dropzone")
-            return
-        client_id = self.router.session.client_token or "anonymous"
-        allowed, rate_msg = check_rate_limit(client_id)
-        if not allowed:
-            self.error_message = rate_msg
-            return
-        max_batch = int(SITE_CONTROL.get("max_batch_files", 10))
-        if len(files) > max_batch:
-            self.error_message = f"Batch limit exceeded: Admin allows up to {max_batch} image(s) per upload."
-            return
-        batch_items = []
-        batch_bytes = 0
-        for upload_file in files:
-            filename = sanitize_filename(upload_file.filename or "evidence_image.jpg")
-            ext = Path(filename).suffix.lower()
-            if ext not in SETTINGS.ALLOWED_EXTENSIONS:
-                self.error_message = f"Unsupported format '{ext}'. Upload JPG, PNG, or WEBP imagery."
+        elif not files:
+            self.error_message = "No usable image received. Choose JPG, PNG or WEBP files within the batch limit."
+        elif len(files) > int(SITE_CONTROL.get("max_batch_files", 10)):
+            self.error_message = f"Too many files: the limit is {SITE_CONTROL.get('max_batch_files', 10)} per upload."
+        else:
+            allowed, rate_msg = check_rate_limit(self.router.session.client_token or "anonymous",
+                                                 int(SITE_CONTROL.get("rate_limit_per_min", 8)))
+            items, total = [], 0
+            max_mb = int(SITE_CONTROL.get("max_upload_mb", 30))
+            error = "" if allowed else rate_msg
+            for upload_file in (files if allowed else []):
+                name = sanitize_filename(upload_file.filename or "evidence_image.jpg")
+                ext = Path(name).suffix.lower()
+                data = await upload_file.read()
+                total += len(data)
+                ok, sec_msg = validate_image_binary(data, ext)
+                if ext not in SETTINGS.ALLOWED_EXTENSIONS:
+                    error = f"Unsupported format '{ext}'. Upload JPG, PNG or WEBP."
+                elif total > _MAX_BATCH_BYTES or len(data) > max_mb * 1024 * 1024:
+                    error = f"Too large: {max_mb} MB per file, 40 MB per batch."
+                elif not ok:
+                    error = sec_msg
+                if error:
+                    break
+                items.append((data, name))
+            self.error_message = error
+            if not error:
+                key = uuid.uuid4().hex
+                _STAGED_UPLOADS[key] = items
+                self.pending_upload_key, self.is_analyzing = key, True
+                self.progress_message = f"Queued {len(items)} image(s) for forensic audit..."
+                yield reset
+                yield ForensicState.run_background_audit
                 return
-            file_bytes = await upload_file.read()
-            batch_bytes += len(file_bytes)
-            if batch_bytes > _MAX_BATCH_BYTES:
-                self.error_message = "Batch too large: keep the total under 40 MB."
-                return
-            is_ok, sec_msg = validate_image_binary(file_bytes, ext)
-            if not is_ok:
-                self.error_message = sec_msg
-                return
-            if len(file_bytes) > (int(SITE_CONTROL.get("max_upload_mb", 30)) * 1024 * 1024):
-                self.error_message = f"File '{filename}' exceeds the {SITE_CONTROL.get('max_upload_mb', 30)} MB enterprise upload limit."
-                return
-            batch_items.append((file_bytes, filename))
-
-        staging_key = uuid.uuid4().hex
-        _STAGED_UPLOADS[staging_key] = batch_items
-        self.pending_upload_key, self.is_analyzing, self.error_message = staging_key, True, ""
-        self.progress_message = f"Queued {len(batch_items)} image(s) for 3-Brain + 6-Layer forensic audit..."
-        yield rx.clear_selected_files("forensic_image_dropzone")
-        yield ForensicState.run_background_audit
-
-    def on_audit_finished(self):
-        return rx.clear_selected_files("forensic_image_dropzone")
+        yield reset
 
     @rx.event(background=True)
     async def run_background_audit(self) -> None:
         async with self:
-            key = self.pending_upload_key
-            self.pending_upload_key = ""
+            key, self.pending_upload_key = self.pending_upload_key, ""
+        if not key:
+            return
         staged = _STAGED_UPLOADS.pop(key, None)
         if not staged:
             async with self:
                 self.is_analyzing = False
+                self.error_message = "Upload was lost. Please choose the image again."
             return
         items = staged if isinstance(staged, list) else [staged]
         total = len(items)
@@ -438,10 +428,8 @@ class ForensicState(rx.State):
                 self.pdf_report_web_path = batch_pdf_url
             async with self:
                 self.is_analyzing, self.progress_message = False, ""
-                self.upload_generation += 1
                 self.active_evidence_tab = "original"
                 self.auto_cycle_tabs = True
-            yield ForensicState.on_audit_finished
             yield ForensicState.auto_cycle_evidence_loop
         except Exception as exc:
             print(f"Forensic pipeline error: {exc!r}")

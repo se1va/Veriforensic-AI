@@ -108,7 +108,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
         Paragraph(f"<b>CASE ID:</b> {report.scan_id.upper()}<br/><b>ISSUED:</b> {report.created_at_utc}", ParagraphStyle("HR", parent=styles["body"], fontSize=8.2, alignment=TA_RIGHT)),
     ]], colWidths=[112 * mm, 66 * mm])
     hdr.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), BLUE_TINT), ("BOX", (0, 0), (-1, -1), 0.8, COBALT_ACCENT), ("PADDING", (0, 0), (-1, -1), 8)]))
-    story.extend([hdr, Spacer(1, 8), Paragraph("CERTIFICATE OF DIGITAL IMAGE FORENSIC EXAMINATION", styles["doc_title"]), Paragraph("Multi-modal forensic examination combining Vision Transformer neural detection, edge saliency, ELA compression, 2D FFT spectral analysis, sensor noise, and EXIF provenance.", styles["doc_subtitle"])])
+    story.extend([hdr, Spacer(1, 8), Paragraph("CERTIFICATE OF DIGITAL IMAGE FORENSIC EXAMINATION", styles["doc_title"]), Paragraph("Multi-modal forensic examination combining AI-image detection models, edge saliency, ELA compression, 2D FFT spectral analysis, sensor noise, and EXIF provenance.", styles["doc_subtitle"])])
 
     story.append(Spacer(1, 16))
     story.append(Paragraph("1. EVIDENCE IDENTIFICATION &amp; CHAIN-OF-CUSTODY", styles["section_header"]))
@@ -139,7 +139,7 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     if report.ai_result:
         sc = report.ai_result.sub_scores
         dt = report.ai_result.sub_details or {}
-        for b_key, b_name in [("brain1", "AI Brain 1: Swin-384-HiRes"), ("brain2", "AI Brain 2: SMOGY-Photoreal-AI"), ("brain3", "AI Brain 3: SigLIP-GenAI-v2")]:
+        for b_key, b_name in [("brain1", "AI AI Check 1"), ("brain2", "AI AI Check 2"), ("brain3", "AI AI Check 3")]:
             sc_d = sc if isinstance(sc, dict) else {}; dt_d = dt if isinstance(dt, dict) else {}
             rows.append([Paragraph(f"<i>{b_name}</i>", styles["body"]), f"{sc_d[b_key]:.1f}%" if b_key in sc_d else "N/A", "-", Paragraph(_esc(dt_d.get(b_key, "Detector unavailable")), styles["body"])])
     for item in [report.ai_result, report.ela_result, report.fft_result, report.noise_result, report.metadata_result]:
@@ -217,6 +217,10 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     except Exception:
         pass
 
+    marked = _base64_to_tmp_path(report.marked_web_path)
+    if marked and os.path.isfile(marked):
+        story.extend([Spacer(1, 10), RLImage(marked, width=300, height=225, kind="proportional"),
+                      Paragraph("Exhibit C: ELA outlier regions to inspect (not proof of editing)", styles["caption"])])
     doc.build(story)
     return pdf_web_path
 

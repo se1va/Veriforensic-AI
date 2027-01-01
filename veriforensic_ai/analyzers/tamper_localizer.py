@@ -65,9 +65,6 @@ def localize_modifications(
         detected_boxes = detected_boxes[:5]
 
         # If image is flagged fake/edited globally but ELA had no local box, mark primary face/subject
-        if not detected_boxes and overall_fake_score >= 35.0:
-            pad = max(12, min(w, h) // 25)
-            detected_boxes.append((pad, pad, w - pad, h - pad))
 
         findings: List[str] = []
         thickness = max(2, min(w, h) // 220)
@@ -78,7 +75,7 @@ def localize_modifications(
                 # Semi-transparent red tint inside tampered bounding box
                 cv2.rectangle(overlay, (x1, y1), (x2, y2), (38, 38, 220), -1)
                 cv2.rectangle(annotated_bgr, (x1, y1), (x2, y2), (28, 28, 235), thickness)
-                label = f"MODIFIED ZONE #{idx}"
+                label = f"ELA OUTLIER #{idx}"
                 cv2.putText(
                     annotated_bgr,
                     label,
@@ -92,10 +89,10 @@ def localize_modifications(
                 findings.append(f"Zone #{idx} Bounding Box: [{x1}, {y1}] to [{x2}, {y2}] px")
 
             cv2.addWeighted(overlay, 0.16, annotated_bgr, 0.84, 0, annotated_bgr)
-            summary = f"Marked {len(detected_boxes)} localized modification zone(s) directly on the evidence image."
+            summary = f"Marked {len(detected_boxes)} ELA outlier region(s) to inspect."
         else:
             findings.append("No localized manipulation bounding boxes triggered above threshold.")
-            summary = "No localized tampering zones detected; image surface appears unmodified."
+            summary = "No regions marked. This does not rule out editing."
 
         cv2.imwrite(str(out_path), annotated_bgr, [cv2.IMWRITE_JPEG_QUALITY, 93])
         elapsed_ms = round((time.perf_counter() - start_time) * 1000.0, 2)

@@ -1,6 +1,6 @@
 """Autonomous Direct-Vision Multimodal Verifier (Groq Vision + 6-Layer Telemetry)."""
 
-import base64, io, json, os, time
+import base64, io, json, os, re, time
 from typing import Any, Dict, List
 import cv2
 import numpy as np
@@ -78,6 +78,9 @@ def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, Any] |
             "- RULE D (AI-Generated): Gemini corner star watermark, waxy diffusion skin, warped fingers/text, or >=2 AI brains >85% with synthetic visuals -> VERIFIED FAKE — AI-GENERATED (risk 90-99%).\n"
             "Reply ONLY with valid JSON:\n"
             '{"verified_fake_probability": <0-100 float>, '
+            '"brain1": <0-100 surface and micro-texture synthesis>, '
+            '"brain2": <0-100 lighting, shadow and optics inconsistency>, '
+            '"brain3": <0-100 anatomy, geometry and watermark evidence>, '
             '"verifier_status": "<VERIFIED FAKE — AI-GENERATED | AI-EDITED — REAL PHOTO WITH AI TOUCHUPS | VERIFIED REAL — AUTHENTIC PHOTO>", '
             '"photo_description": "<1-2 clear sentences describing exactly what is inside the photo>", '
             '"plain_summary": "<2 clear sentences explaining what the photo shows and why it is Real, AI-Edited, or Fake>", '
@@ -86,7 +89,7 @@ def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, Any] |
 
         chat = client.chat.completions.create(model=vision_model, messages=[{"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": b64_url}}]}], temperature=0.1, response_format={"type": "json_object"})
 
-        parsed = json.loads(chat.choices[0].message.content)
+        parsed = json.loads(re.search(r"\{.*\}", chat.choices[0].message.content, re.S).group(0))
         fake_pct = round(min(max(float(parsed.get("verified_fake_probability", 50.0)), 0.0), 100.0), 2)
         status = str(parsed.get("verifier_status", "VERIFIED")).strip()
         photo_desc = str(parsed.get("photo_description", "")).strip()
@@ -101,7 +104,7 @@ def analyze_with_groq_vision(image_path: str, engine_telemetry: Dict[str, Any] |
             confidence=98.0,
             summary=full_summary,
             findings=points,
-            sub_scores={"verifier_fake": fake_pct, "verifier_real": round(100.0 - fake_pct, 2)},
+            sub_scores={"verifier_fake": fake_pct, "verifier_real": round(100.0 - fake_pct, 2), **{k: float(parsed[k]) for k in ("brain1", "brain2", "brain3") if k in parsed}},
             sub_details={"status": status, "report": full_summary},
             execution_ms=elapsed_ms,
         )

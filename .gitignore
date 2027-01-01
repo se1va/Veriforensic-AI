@@ -7,3 +7,4 @@ reflex.db
 uploaded_files/
 venv/
 .web/
+.vf_runs/

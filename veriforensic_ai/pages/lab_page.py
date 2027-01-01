@@ -94,9 +94,9 @@ def lab_page() -> rx.Component:
                         ),
                         rx.tabs.content(
                             rx.vstack(
-                                _mobile_score_row("Brain 1: Swin-384-HiRes", ForensicState.brain1_score, ForensicState.brain1_detail),
-                                _mobile_score_row("Brain 2: SMOGY-Photoreal-AI", ForensicState.brain2_score, ForensicState.brain2_detail),
-                                _mobile_score_row("Brain 3: SigLIP-GenAI-v2", ForensicState.brain3_score, ForensicState.brain3_detail),
+                                _mobile_score_row("AI Check 1", ForensicState.brain1_score, ForensicState.brain1_detail),
+                                _mobile_score_row("AI Check 2", ForensicState.brain2_score, ForensicState.brain2_detail),
+                                _mobile_score_row("AI Check 3", ForensicState.brain3_score, ForensicState.brain3_detail),
                                 _mobile_score_row("Error Level (ELA)", ForensicState.ela_score, ForensicState.ela_summary),
                                 _mobile_score_row("FFT Frequency", ForensicState.fft_score, ForensicState.fft_summary),
                                 _mobile_score_row("Sensor Noise", ForensicState.noise_score, ForensicState.noise_summary),
