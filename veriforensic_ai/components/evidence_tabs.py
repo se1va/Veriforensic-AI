@@ -31,7 +31,6 @@ def evidence_tabs() -> rx.Component:
                 rx.spacer(),
                 rx.hstack(
                     _layer_tab_btn("Original", "original", "image"),
-                    _layer_tab_btn("ELA Zones", "marked", "scan"),
                     _layer_tab_btn("Saliency", "gradcam", "flame"),
                     _layer_tab_btn("ELA Tamper", "ela", "layers"),
                     _layer_tab_btn("FFT Spectrum", "fft", "activity"),
@@ -80,7 +79,6 @@ def evidence_tabs() -> rx.Component:
                         rx.image(
                             src=rx.match(
                                 ForensicState.active_evidence_tab,
-                                ("marked", ForensicState.marked_web_path),
                                 ("gradcam", ForensicState.gradcam_web_path),
                                 ("ela", ForensicState.ela_web_path),
                                 ("fft", ForensicState.fft_web_path),

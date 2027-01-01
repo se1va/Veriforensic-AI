@@ -69,7 +69,7 @@ def localize_modifications(
         findings: List[str] = []
         thickness = max(2, min(w, h) // 220)
 
-        if overall_fake_score >= 35.0 and detected_boxes:
+        if overall_fake_score >= 25.0 and detected_boxes:
             overlay = annotated_bgr.copy()
             for idx, (x1, y1, x2, y2) in enumerate(detected_boxes, start=1):
                 # Semi-transparent red tint inside tampered bounding box
@@ -91,6 +91,10 @@ def localize_modifications(
             cv2.addWeighted(overlay, 0.16, annotated_bgr, 0.84, 0, annotated_bgr)
             summary = f"Marked {len(detected_boxes)} ELA outlier region(s) to inspect."
         else:
+            badge_w = min(w - 24, 360)
+            cv2.rectangle(annotated_bgr, (12, 12), (12 + badge_w, 46), (15, 23, 42), -1)
+            cv2.rectangle(annotated_bgr, (12, 12), (12 + badge_w, 46), (59, 130, 246), 2)
+            cv2.putText(annotated_bgr, "ELA ZONE SCAN: 0 ANOMALY BOXES", (22, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (96, 165, 250), 2, cv2.LINE_AA)
             findings.append("No localized manipulation bounding boxes triggered above threshold.")
             summary = "No regions marked. This does not rule out editing."
 

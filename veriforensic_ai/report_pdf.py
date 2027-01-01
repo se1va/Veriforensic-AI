@@ -217,10 +217,6 @@ def generate_court_pdf_report(report: ForensicReport) -> str:
     except Exception:
         pass
 
-    marked = _base64_to_tmp_path(report.marked_web_path)
-    if marked and os.path.isfile(marked):
-        story.extend([Spacer(1, 10), RLImage(marked, width=300, height=225, kind="proportional"),
-                      Paragraph("Exhibit C: ELA outlier regions to inspect (not proof of editing)", styles["caption"])])
     doc.build(story)
     return pdf_web_path
 

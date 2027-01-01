@@ -50,8 +50,6 @@ def _decide(ai, brains, meta, ela, groq, threshold, fft=100.0):
     detectors_fake = high >= 2 and (groq is None or groq >= 30.0) and (not camera or (groq or 0.0) >= 85.0)
     if meta >= 94.0 or llm_fake or detectors_fake:
         return V.SYNTHETIC, round(max(score or 0.0, 95.0 if (meta >= 94.0 or llm_fake) else 85.0), 1)
-    if high <= 1 and ela < 22.0 and fft < 25.0 and meta < 60.0 and groq is not None and groq < 30.0:
-        return (V.AUTHENTIC if score < 35.0 else V.INCONCLUSIVE), round(score, 1)
     if meta >= 60.0 or (score is not None and score >= threshold):
         return V.SUSPICIOUS, round(min(max(score or 0.0, 45.0), 75.0), 1)
     if score is None:

@@ -34,7 +34,7 @@ def inspect_image_metadata(
         with Image.open(image_path) as img:
             width, height = img.size
             color_mode = img.mode
-            pil_info = {str(k): str(v) for k, v in img.info.items() if not isinstance(v, (bytes, bytearray)) and str(k).lower() not in ("exif", "icc_profile", "xmp")}
+            pil_info = {str(k): str(v) for k, v in img.info.items() if not isinstance(v, (bytes, bytearray, dict)) and "\\x00" not in str(v) and str(k).lower() not in ("exif", "icc_profile", "xmp", "photoshop")}
 
         raw_tags: Dict[str, str] = {}
         with open(image_path, "rb") as file_handle:
